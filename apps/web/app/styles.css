@@ -1,0 +1,45 @@
+:root {
+  color-scheme: light;
+  font-family: system-ui, sans-serif;
+  color: #202124;
+  background: #fff;
+}
+
+body {
+  margin: 0;
+}
+
+main {
+  max-width: 40rem;
+  margin-inline: auto;
+  padding: clamp(1rem, 4vw, 2rem);
+}
+
+section {
+  margin-block-start: 2rem;
+  padding-block-start: 1rem;
+  border-block-start: 1px solid #b8babc;
+}
+
+dl > div {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0.25rem 1rem;
+  padding-block: 0.375rem;
+}
+
+dd {
+  margin: 0;
+}
+
+button {
+  min-height: 2.75rem;
+  padding-inline: 0.875rem;
+  font: inherit;
+}
+
+button:focus-visible {
+  outline: 2px solid #202124;
+  outline-offset: 2px;
+}

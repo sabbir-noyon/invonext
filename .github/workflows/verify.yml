@@ -1,0 +1,51 @@
+name: Verify
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  foundation:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      NEXT_TELEMETRY_DISABLED: "1"
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          package-manager-cache: false
+      - run: npm ci
+      - run: npm run db:generate
+      - run: npm run format:check
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm run build
+      - run: npm test
+      - name: Prepare disposable local environment
+        run: cp .env.example .env
+      - run: docker compose config --quiet
+      - run: docker compose up -d --wait --wait-timeout 90
+      - run: npm run db:migrate
+      - name: Verify service readiness and queue processing
+        shell: bash
+        run: |
+          set -euo pipefail
+          node --env-file=.env apps/api/dist/main.js &
+          api=$!
+          node --env-file=.env apps/api/dist/worker.js &
+          worker=$!
+          trap 'kill "$api" "$worker" 2>/dev/null || true' EXIT
+          curl --fail --silent --show-error --retry 20 --retry-connrefused --retry-delay 1 http://127.0.0.1:3321/api/v1/health/ready
+          npm run smoke:queue
+      - name: Stop isolated services
+        if: always()
+        run: |
+          if [ -f .env ]; then docker compose stop; fi

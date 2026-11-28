@@ -1,0 +1,9 @@
+node_modules
+.npm-cache
+.playwright-mcp
+.next
+dist
+coverage
+package-lock.json
+apps/api/src/generated
+apps/web/next-env.d.ts

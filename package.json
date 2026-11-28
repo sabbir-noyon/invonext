@@ -1,0 +1,40 @@
+{
+  "name": "invonext",
+  "version": "0.1.0",
+  "private": true,
+  "workspaces": [
+    "apps/*"
+  ],
+  "engines": {
+    "node": ">=24.22.3 <25",
+    "npm": ">=11.19.1 <12"
+  },
+  "packageManager": "npm@11.19.1",
+  "scripts": {
+    "lint": "eslint . --max-warnings 0",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "typecheck": "npm run typecheck -w @invonext/api && npm run typecheck -w @invonext/web",
+    "test": "npm test -w @invonext/api",
+    "build": "npm run build -w @invonext/api && npm run build -w @invonext/web",
+    "db:generate": "npm run db:generate -w @invonext/api",
+    "db:migrate": "npm run db:migrate -w @invonext/api",
+    "start:api": "npm run start -w @invonext/api",
+    "start:web": "npm run start -w @invonext/web",
+    "start:worker": "npm run worker -w @invonext/api",
+    "smoke:queue": "npm run smoke:queue -w @invonext/api"
+  },
+  "overrides": {
+    "@prisma/config": {
+      "effect": "3.22.1"
+    }
+  },
+  "devDependencies": {
+    "@eslint/js": "10.0.1",
+    "@types/node": "24.19.4",
+    "eslint": "10.16.0",
+    "prettier": "3.10.1",
+    "typescript": "6.0.3",
+    "typescript-eslint": "8.74.0"
+  }
+}
