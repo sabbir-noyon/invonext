@@ -15,3 +15,156 @@ model FoundationCheckpoint {
 
   @@map("foundation_checkpoints")
 }
+
+enum Role {
+  OWNER
+  ADMIN
+  INVENTORY_MANAGER
+  ORDER_OPERATOR
+  VIEWER
+
+  @@map("membership_role")
+}
+
+model Organization {
+  id          String       @id @default(uuid()) @db.Uuid
+  slug        String       @unique @db.VarChar(64)
+  name        String       @db.VarChar(120)
+  createdAt   DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
+  memberships Membership[]
+  products    Product[]
+  warehouses  Warehouse[]
+  suppliers   Supplier[]
+
+  @@map("organizations")
+}
+
+model User {
+  id           String       @id @default(uuid()) @db.Uuid
+  email        String       @unique @db.VarChar(254)
+  name         String       @db.VarChar(120)
+  passwordHash String       @map("password_hash") @db.VarChar(255)
+  createdAt    DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
+  memberships  Membership[]
+
+  @@map("users")
+}
+
+model Membership {
+  organizationId String        @map("organization_id") @db.Uuid
+  userId         String        @map("user_id") @db.Uuid
+  role           Role
+  createdAt      DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
+  organization   Organization  @relation(fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  user           User          @relation(fields: [userId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  sessions       Session[]
+  auditRecords   AuditRecord[]
+
+  @@id([organizationId, userId])
+  @@index([userId])
+  @@map("memberships")
+}
+
+model SessionFamily {
+  id       String    @id @default(uuid()) @db.Uuid
+  sessions Session[]
+
+  @@map("session_families")
+}
+
+model Session {
+  id             String        @id @default(uuid()) @db.Uuid
+  familyId       String        @map("family_id") @db.Uuid
+  tokenHash      String        @unique @map("token_hash") @db.VarChar(64)
+  organizationId String        @map("organization_id") @db.Uuid
+  userId         String        @map("user_id") @db.Uuid
+  createdAt      DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
+  expiresAt      DateTime      @map("expires_at") @db.Timestamptz(3)
+  revokedAt      DateTime?     @map("revoked_at") @db.Timestamptz(3)
+  family         SessionFamily @relation(fields: [familyId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  membership     Membership    @relation(fields: [organizationId, userId], references: [organizationId, userId], onDelete: Cascade, onUpdate: Restrict)
+
+  @@index([organizationId, userId, expiresAt])
+  @@index([expiresAt])
+  @@index([familyId, revokedAt])
+  @@map("sessions")
+}
+
+model Product {
+  id             String       @id @default(uuid()) @db.Uuid
+  organizationId String       @map("organization_id") @db.Uuid
+  name           String       @db.VarChar(120)
+  description    String?      @db.VarChar(2000)
+  archivedAt     DateTime?    @map("archived_at") @db.Timestamptz(3)
+  createdAt      DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt      DateTime     @updatedAt @map("updated_at") @db.Timestamptz(3)
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  skus           Sku[]
+
+  @@unique([organizationId, id])
+  @@index([organizationId, archivedAt, name, id])
+  @@map("products")
+}
+
+model Sku {
+  id             String    @id @default(uuid()) @db.Uuid
+  organizationId String    @map("organization_id") @db.Uuid
+  productId      String    @map("product_id") @db.Uuid
+  code           String    @db.VarChar(64)
+  name           String    @db.VarChar(120)
+  archivedAt     DateTime? @map("archived_at") @db.Timestamptz(3)
+  createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt      DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+  product        Product   @relation(fields: [organizationId, productId], references: [organizationId, id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([organizationId, id])
+  @@unique([organizationId, code])
+  @@index([organizationId, archivedAt, name, id])
+  @@index([organizationId, productId, archivedAt])
+  @@map("skus")
+}
+
+model Warehouse {
+  id             String       @id @default(uuid()) @db.Uuid
+  organizationId String       @map("organization_id") @db.Uuid
+  name           String       @db.VarChar(120)
+  location       String?      @db.VarChar(200)
+  archivedAt     DateTime?    @map("archived_at") @db.Timestamptz(3)
+  createdAt      DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt      DateTime     @updatedAt @map("updated_at") @db.Timestamptz(3)
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([organizationId, id])
+  @@index([organizationId, archivedAt, name, id])
+  @@map("warehouses")
+}
+
+model Supplier {
+  id             String       @id @default(uuid()) @db.Uuid
+  organizationId String       @map("organization_id") @db.Uuid
+  name           String       @db.VarChar(120)
+  email          String?      @db.VarChar(254)
+  archivedAt     DateTime?    @map("archived_at") @db.Timestamptz(3)
+  createdAt      DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt      DateTime     @updatedAt @map("updated_at") @db.Timestamptz(3)
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([organizationId, id])
+  @@index([organizationId, archivedAt, name, id])
+  @@map("suppliers")
+}
+
+model AuditRecord {
+  id             String     @id @default(uuid()) @db.Uuid
+  organizationId String     @map("organization_id") @db.Uuid
+  actorUserId    String     @map("actor_user_id") @db.Uuid
+  action         String     @db.VarChar(64)
+  entityType     String     @map("entity_type") @db.VarChar(32)
+  entityId       String     @map("entity_id") @db.Uuid
+  createdAt      DateTime   @default(now()) @map("created_at") @db.Timestamptz(3)
+  actor          Membership @relation(fields: [organizationId, actorUserId], references: [organizationId, userId], onDelete: Restrict, onUpdate: Restrict)
+
+  @@index([organizationId, createdAt, id])
+  @@index([organizationId, actorUserId])
+  @@map("audit_records")
+}

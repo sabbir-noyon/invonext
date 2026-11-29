@@ -39,7 +39,83 @@ button {
   font: inherit;
 }
 
-button:focus-visible {
+:is(button, a, input, select, textarea):focus-visible {
   outline: 2px solid #202124;
   outline-offset: 2px;
+}
+
+.workspace {
+  max-width: 60rem;
+  overflow-wrap: anywhere;
+}
+
+.workspace-nav,
+.portal-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 0.75rem;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.workspace-nav {
+  align-items: baseline;
+  margin-block: 1rem;
+}
+
+.workspace-nav a[aria-current="page"] {
+  font-weight: bold;
+}
+
+.portal-form {
+  display: grid;
+  gap: 0.75rem;
+  max-width: 32rem;
+  justify-items: start;
+}
+
+:is(.portal-form, .portal-actions) label {
+  display: grid;
+  min-width: 0;
+  gap: 0.25rem;
+}
+
+.portal-form > :is(label, fieldset) {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  margin: 0;
+}
+
+.portal-form fieldset > label {
+  margin-block: 0.75rem;
+}
+
+:is(.portal-form, .portal-actions) :is(input, select, textarea) {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 2.75rem;
+  padding: 0.5rem;
+  font: inherit;
+}
+
+.portal-form textarea {
+  min-height: 6rem;
+  resize: vertical;
+}
+
+.record-list {
+  display: grid;
+  gap: 0.75rem;
+  padding-inline-start: 1.25rem;
+}
+
+.record-list li {
+  padding: 0.5rem;
+  overflow-wrap: anywhere;
+}
+
+.record-list li p {
+  margin-block: 0.25rem;
 }

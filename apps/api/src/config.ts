@@ -2,6 +2,28 @@ export const apiHost = "127.0.0.1";
 
 export class ConfigurationError extends Error {}
 
+export function readAppOrigin(env: NodeJS.ProcessEnv = process.env): string {
+  try {
+    const url = new URL(env.APP_ORIGIN ?? "http://127.0.0.1:3320");
+    const loopback = ["127.0.0.1", "[::1]", "localhost"].includes(url.hostname);
+    if (
+      (url.protocol === "https:" || (url.protocol === "http:" && loopback)) &&
+      !url.username &&
+      !url.password &&
+      url.pathname === "/" &&
+      !url.search &&
+      !url.hash
+    ) {
+      return url.origin;
+    }
+  } catch {
+    // Report only the variable name.
+  }
+  throw new ConfigurationError(
+    "APP_ORIGIN must be an HTTPS origin or a loopback HTTP origin.",
+  );
+}
+
 function connectionUrl(
   env: NodeJS.ProcessEnv,
   name: string,

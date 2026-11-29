@@ -7,6 +7,18 @@ import {
 } from "@nestjs/common";
 import { HttpAdapterHost } from "@nestjs/core";
 
+const clientMessages: Readonly<Partial<Record<number, string>>> = {
+  [HttpStatus.BAD_REQUEST]: "Invalid request. Check the submitted fields.",
+  [HttpStatus.UNAUTHORIZED]:
+    "Sign-in is required or the credentials were rejected.",
+  [HttpStatus.FORBIDDEN]: "This operation is not permitted.",
+  [HttpStatus.NOT_FOUND]: "Resource not found.",
+  [HttpStatus.CONFLICT]:
+    "The request conflicts with an existing record or its current state.",
+  [HttpStatus.UNSUPPORTED_MEDIA_TYPE]: "Send the request as JSON.",
+  [HttpStatus.TOO_MANY_REQUESTS]: "Too many requests. Try again shortly.",
+};
+
 @Catch()
 export class HttpErrorFilter implements ExceptionFilter {
   constructor(private readonly adapter: HttpAdapterHost) {}
@@ -17,11 +29,8 @@ export class HttpErrorFilter implements ExceptionFilter {
         ? error.getStatus()
         : HttpStatus.INTERNAL_SERVER_ERROR;
     const message =
-      status === HttpStatus.NOT_FOUND
-        ? "Resource not found."
-        : status >= 500
-          ? "Service error."
-          : "Request rejected.";
+      clientMessages[status] ??
+      (status >= 500 ? "Service error." : "Request rejected.");
     const response = context.switchToHttp().getResponse();
     const { httpAdapter } = this.adapter;
     httpAdapter.setHeader(response, "Cache-Control", "no-store");

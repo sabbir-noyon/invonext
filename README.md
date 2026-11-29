@@ -1,6 +1,6 @@
 # InvoNext
 
-InvoNext is an inventory, orders and integration platform. The foundation provides a web portal, API health checks, a PostgreSQL migration and a separate queue worker.
+InvoNext is an inventory, orders and integration platform. The portal provides organization-scoped product, SKU, warehouse and supplier management. The platform also provides API health checks and a separate queue worker.
 
 ## Requirements
 
@@ -79,3 +79,11 @@ PostgreSQL uses loopback port 55432 and Redis uses loopback port 56379. Stop nat
 ## Architecture
 
 The Next.js portal forwards API requests to the NestJS application. The API and worker own business logic and data access. PostgreSQL stores durable state and Redis carries background work. See [architecture decisions](docs/architecture/0001-foundation.md).
+
+## Local accounts and workspace
+
+Sign in at `http://127.0.0.1:3320/sign-in` with a locally provisioned account. An account can select among its memberships. The API checks permissions and scopes every private resource to the selected organization. See the [identity boundary and permission matrix](docs/architecture/0002-identity-boundary.md).
+
+After building and migrating, an administrator of the isolated local database can provision a new account with `npm.cmd run db:provision`. Provide process-local environment variables `PROVISION_EMAIL`, `PROVISION_NAME`, `PROVISION_ORGANIZATION_SLUG`, `PROVISION_ORGANIZATION_NAME`, `PROVISION_ROLE` and `PROVISION_PASSWORD`. The password must have 12 or more characters and at most 512 UTF-8 bytes. Use a distinct password entered without echo, and clear it from the process environment after provisioning. The command can use an existing organization with the same name and slug or create it. An existing account is preserved. There is no public registration route.
+
+`npm.cmd run verify:phase-one` uses the live local API and creates uniquely named fictional organizations and accounts in the isolated database. It covers cookie flags, authentication, authorization, tenant isolation, data constraints and archival. It requires the API and both data services running. Verification records persist so the database can be inspected after the run.

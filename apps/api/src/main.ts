@@ -1,18 +1,34 @@
 import "reflect-metadata";
+import type { ServerResponse } from "node:http";
 import { type DynamicModule, Module } from "@nestjs/common";
 import { HttpAdapterHost, NestFactory } from "@nestjs/core";
 import { ExpressAdapter } from "@nestjs/platform-express";
 import { DocumentBuilder, SwaggerModule } from "@nestjs/swagger";
-import { apiHost, ConfigurationError, readApiConfig } from "./config.js";
+import { AuthModule } from "./auth/index.js";
+import { BusinessModule } from "./business/index.js";
+import {
+  apiHost,
+  ConfigurationError,
+  readApiConfig,
+  readAppOrigin,
+  readLocalMigrationUrl,
+} from "./config.js";
+import { DatabaseModule } from "./database.js";
 import { HealthController } from "./health.controller.js";
 import { apiConfig, HealthService } from "./health.service.js";
 import { HttpErrorFilter } from "./http-error.filter.js";
+import { MutationOriginGuard } from "./mutation-origin.guard.js";
 
 @Module({})
 class ApiModule {
   static configure(config: ReturnType<typeof readApiConfig>): DynamicModule {
     return {
       module: ApiModule,
+      imports: [
+        DatabaseModule.configure(config.databaseUrl),
+        AuthModule,
+        BusinessModule,
+      ],
       controllers: [HealthController],
       providers: [HealthService, { provide: apiConfig, useValue: config }],
     };
@@ -21,6 +37,8 @@ class ApiModule {
 
 async function bootstrap(): Promise<void> {
   const config = readApiConfig();
+  const appOrigin = readAppOrigin();
+  if (appOrigin.startsWith("http:")) readLocalMigrationUrl();
   const adapter = new ExpressAdapter();
   adapter.getInstance().disable("x-powered-by");
   const app = await NestFactory.create(ApiModule.configure(config), adapter, {
@@ -30,12 +48,27 @@ async function bootstrap(): Promise<void> {
 
   try {
     app.setGlobalPrefix("api/v1");
+    app.use((_request: unknown, response: ServerResponse, next: () => void) => {
+      response.setHeader("Cache-Control", "no-store");
+      next();
+    });
+    app.useGlobalGuards(new MutationOriginGuard(appOrigin));
     app.useGlobalFilters(new HttpErrorFilter(app.get(HttpAdapterHost)));
     app.enableShutdownHooks(["SIGINT", "SIGTERM"]);
 
     const document = SwaggerModule.createDocument(
       app,
-      new DocumentBuilder().setTitle("InvoNext API").setVersion("1").build(),
+      new DocumentBuilder()
+        .setTitle("InvoNext API")
+        .setVersion("1")
+        .addCookieAuth(
+          appOrigin.startsWith("https:")
+            ? "__Host-invonext_session"
+            : "invonext_session",
+          { type: "apiKey", in: "cookie" },
+          "session",
+        )
+        .build(),
     );
     SwaggerModule.setup("api/v1/openapi", app, document, {
       jsonDocumentUrl: "/api/v1/openapi.json",
@@ -59,5 +92,5 @@ bootstrap().catch((error: unknown) => {
       ? error.message
       : "InvoNext API could not start.",
   );
-  process.exitCode = 1;
+  process.exit(1);
 });
