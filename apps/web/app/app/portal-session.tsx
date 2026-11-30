@@ -40,6 +40,8 @@ const links = [
   ["/app/skus", "SKUs"],
   ["/app/warehouses", "Warehouses"],
   ["/app/suppliers", "Suppliers"],
+  ["/app/purchase-orders", "Purchase orders"],
+  ["/app/stock", "Stock"],
 ] as const;
 
 export function useWorkspace() {
@@ -229,7 +231,11 @@ export function PortalSession({ children }: { children: ReactNode }) {
             <Link
               key={url}
               href={url}
-              aria-current={path === url ? "page" : undefined}
+              aria-current={
+                path === url || (url !== "/app" && path.startsWith(`${url}/`))
+                  ? "page"
+                  : undefined
+              }
             >
               {label}
             </Link>

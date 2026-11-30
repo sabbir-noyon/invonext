@@ -46,6 +46,7 @@ type ApiOptions = {
     method: "POST" | "PATCH";
     body: object;
     organizationId?: string;
+    idempotencyKey?: string;
   };
 };
 
@@ -68,6 +69,9 @@ async function request(
         "Content-Type": "application/json",
         ...(mutation.organizationId && {
           "X-InvoNext-Organization": mutation.organizationId,
+        }),
+        ...(mutation.idempotencyKey && {
+          "Idempotency-Key": mutation.idempotencyKey,
         }),
       },
       body: JSON.stringify(mutation.body),

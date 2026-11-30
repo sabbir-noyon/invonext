@@ -87,3 +87,9 @@ Sign in at `http://127.0.0.1:3320/sign-in` with a locally provisioned account. A
 After building and migrating, an administrator of the isolated local database can provision a new account with `npm.cmd run db:provision`. Provide process-local environment variables `PROVISION_EMAIL`, `PROVISION_NAME`, `PROVISION_ORGANIZATION_SLUG`, `PROVISION_ORGANIZATION_NAME`, `PROVISION_ROLE` and `PROVISION_PASSWORD`. The password must have 12 or more characters and at most 512 UTF-8 bytes. Use a distinct password entered without echo, and clear it from the process environment after provisioning. The command can use an existing organization with the same name and slug or create it. An existing account is preserved. There is no public registration route.
 
 `npm.cmd run verify:phase-one` uses the live local API and creates uniquely named fictional organizations and accounts in the isolated database. It covers cookie flags, authentication, authorization, tenant isolation, data constraints and archival. It requires the API and both data services running. Verification records persist so the database can be inspected after the run.
+
+## Purchasing and stock
+
+Use **Purchase orders** to create a draft for an active supplier, warehouse and one or more SKUs. Submit the draft before receiving. Each receipt updates the order, warehouse stock and movement history together. Use **Stock** to filter balances and receipt movements by warehouse and SKU. See the [purchasing and inventory rules](docs/architecture/0003-purchasing-inventory.md).
+
+`npm.cmd run verify:phase-two` runs the purchasing and receiving checks against the isolated local API and PostgreSQL. It creates separate fictional records for concurrency, rollback and organization-isolation checks. The command requires the API and data services running.
