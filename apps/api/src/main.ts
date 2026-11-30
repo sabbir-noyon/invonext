@@ -17,7 +17,9 @@ import { DatabaseModule } from "./database.js";
 import { HealthController } from "./health.controller.js";
 import { apiConfig, HealthService } from "./health.service.js";
 import { HttpErrorFilter } from "./http-error.filter.js";
+import { InventoryModule } from "./inventory/index.js";
 import { MutationOriginGuard } from "./mutation-origin.guard.js";
+import { PurchaseModule } from "./purchasing/index.js";
 
 @Module({})
 class ApiModule {
@@ -28,6 +30,8 @@ class ApiModule {
         DatabaseModule.configure(config.databaseUrl),
         AuthModule,
         BusinessModule,
+        PurchaseModule,
+        InventoryModule,
       ],
       controllers: [HealthController],
       providers: [HealthService, { provide: apiConfig, useValue: config }],

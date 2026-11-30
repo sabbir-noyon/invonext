@@ -47,6 +47,7 @@ jobs:
           curl --fail --silent --show-error --retry 20 --retry-connrefused --retry-delay 1 http://127.0.0.1:3321/api/v1/health/ready
           npm run smoke:queue
           npm run verify:phase-one
+          npm run verify:phase-two
       - name: Stop isolated services
         if: always()
         run: |

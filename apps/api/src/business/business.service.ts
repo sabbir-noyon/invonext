@@ -7,6 +7,7 @@ import {
 import type { SessionPrincipal } from "../auth/index.js";
 import { Database } from "../database.js";
 import { Prisma } from "../generated/prisma/client.js";
+import { assertCatalogReferenceCanArchive } from "../phase-two.js";
 import type {
   ListOptions,
   ProductCreate,
@@ -211,22 +212,25 @@ export class BusinessService {
   ): Promise<T> {
     authorizeWrite(principal, resource);
     try {
-      return await this.db.$transaction(async (tx) => {
-        const { record, changed } = await run(tx);
-        if (changed) {
-          const entityType = entityTypes[resource];
-          await tx.auditRecord.create({
-            data: {
-              organizationId: principal.organizationId,
-              actorUserId: principal.userId,
-              action: entityType + "." + operation,
-              entityType,
-              entityId: record.id,
-            },
-          });
-        }
-        return record;
-      });
+      return await this.db.$transaction(
+        async (tx) => {
+          const { record, changed } = await run(tx);
+          if (changed) {
+            const entityType = entityTypes[resource];
+            await tx.auditRecord.create({
+              data: {
+                organizationId: principal.organizationId,
+                actorUserId: principal.userId,
+                action: entityType + "." + operation,
+                entityType,
+                entityId: record.id,
+              },
+            });
+          }
+          return record;
+        },
+        { isolationLevel: "ReadCommitted" },
+      );
     } catch (error) {
       if (error instanceof Prisma.PrismaClientKnownRequestError) {
         if (
@@ -381,6 +385,9 @@ export class BusinessService {
   ) {
     const where = { organizationId, id, archivedAt: null };
     const data = { archivedAt: new Date() };
+    if (resource !== "products") {
+      await assertCatalogReferenceCanArchive(tx, organizationId, resource, id);
+    }
     switch (resource) {
       case "products": {
         const product = await lockProduct(tx, organizationId, id);

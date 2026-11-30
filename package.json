@@ -21,6 +21,7 @@
     "db:migrate": "npm run db:migrate -w @invonext/api",
     "db:provision": "npm run db:provision -w @invonext/api",
     "verify:phase-one": "npm run verify:phase-one -w @invonext/api",
+    "verify:phase-two": "npm run verify:phase-two -w @invonext/api",
     "start:api": "npm run start -w @invonext/api",
     "start:web": "npm run start -w @invonext/web",
     "start:worker": "npm run worker -w @invonext/api",
