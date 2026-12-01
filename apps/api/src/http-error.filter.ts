@@ -6,6 +6,10 @@ import {
   HttpStatus,
 } from "@nestjs/common";
 import { HttpAdapterHost } from "@nestjs/core";
+import {
+  InsufficientStockException,
+  insufficientStockMessage,
+} from "./sales/common.js";
 
 const clientMessages: Readonly<Partial<Record<number, string>>> = {
   [HttpStatus.BAD_REQUEST]: "Invalid request. Check the submitted fields.",
@@ -29,8 +33,10 @@ export class HttpErrorFilter implements ExceptionFilter {
         ? error.getStatus()
         : HttpStatus.INTERNAL_SERVER_ERROR;
     const message =
-      clientMessages[status] ??
-      (status >= 500 ? "Service error." : "Request rejected.");
+      error instanceof InsufficientStockException
+        ? insufficientStockMessage
+        : (clientMessages[status] ??
+          (status >= 500 ? "Service error." : "Request rejected."));
     const response = context.switchToHttp().getResponse();
     const { httpAdapter } = this.adapter;
     httpAdapter.setHeader(response, "Cache-Control", "no-store");

@@ -126,6 +126,19 @@ export async function assertCatalogReferenceCanArchive(
   });
   if (order)
     throw new ConflictException("An open purchase order uses this record.");
+  if (resource === "suppliers") return;
+  const salesOrder = await tx.salesOrder.findFirst({
+    where: {
+      organizationId,
+      status: "RESERVED",
+      ...(resource === "skus"
+        ? { lines: { some: { skuId: id } } }
+        : { warehouseId: id }),
+    },
+    select: { id: true },
+  });
+  if (salesOrder)
+    throw new ConflictException("A reserved sales order uses this record.");
 }
 
 export async function purchaseTransaction<T>(
