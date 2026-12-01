@@ -41,6 +41,7 @@ const links = [
   ["/app/warehouses", "Warehouses"],
   ["/app/suppliers", "Suppliers"],
   ["/app/purchase-orders", "Purchase orders"],
+  ["/app/sales-orders", "Sales orders"],
   ["/app/stock", "Stock"],
 ] as const;
 
