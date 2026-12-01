@@ -93,3 +93,9 @@ After building and migrating, an administrator of the isolated local database ca
 Use **Purchase orders** to create a draft for an active supplier, warehouse and one or more SKUs. Submit the draft before receiving. Each receipt updates the order, warehouse stock and movement history together. Use **Stock** to filter balances and receipt movements by warehouse and SKU. See the [purchasing and inventory rules](docs/architecture/0003-purchasing-inventory.md).
 
 `npm.cmd run verify:phase-two` runs the purchasing and receiving checks against the isolated local API and PostgreSQL. It creates separate fictional records for concurrency, rollback and organization-isolation checks. The command requires the API and data services running.
+
+## Sales orders
+
+Use **Sales orders** to create a draft with one fulfillment warehouse, then reserve every line together. Fulfill a reserved order to dispatch its stock or cancel it to release the reservation. **Stock** shows both receipts and dispatches in the movement history. See the [sales order lifecycle and stock rules](docs/architecture/0004-sales-orders.md).
+
+`npm.cmd run verify:phase-three` checks the sales lifecycle, concurrent allocation and stock reconciliation against the running isolated API and PostgreSQL.
