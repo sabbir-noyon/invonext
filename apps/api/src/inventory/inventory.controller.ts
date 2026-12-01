@@ -134,17 +134,25 @@ const movementSchema = {
     "quantity",
     "createdAt",
     "receiptLine",
+    "fulfillmentReservation",
   ],
   properties: {
     ...stockFields,
     id: uuid,
-    type: { type: "string", enum: ["RECEIPT"] },
+    type: { type: "string", enum: ["RECEIPT", "FULFILLMENT"] },
     quantity: receiptQuantity,
     createdAt: timestamp,
     receiptLine: {
       type: "object",
+      nullable: true,
       required: ["receiptId", "purchaseOrderId"],
       properties: { receiptId: uuid, purchaseOrderId: uuid },
+    },
+    fulfillmentReservation: {
+      type: "object",
+      nullable: true,
+      required: ["id", "salesOrderId"],
+      properties: { id: uuid, salesOrderId: uuid },
     },
   },
 };

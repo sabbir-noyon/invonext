@@ -52,6 +52,7 @@ const movementSelect = {
   quantity: true,
   createdAt: true,
   receiptLine: { select: { receiptId: true, purchaseOrderId: true } },
+  fulfillmentReservation: { select: { id: true, salesOrderId: true } },
 } as const;
 
 type Transaction = Prisma.TransactionClient;
