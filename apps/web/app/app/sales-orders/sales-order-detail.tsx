@@ -6,9 +6,11 @@ import { useWorkspace } from "../portal-session";
 import { displayDate } from "../purchase-orders/order-data";
 import { referenceName } from "../reference-picker";
 import { usePortalQuery } from "../use-portal-query";
+import { SalesActions } from "./sales-actions";
 import { canChangeSalesOrders, salesStatuses } from "./sales-data";
 import type { SalesOrder } from "./sales-detail-data";
 import { SalesForm } from "./sales-form";
+import { SalesHistory } from "./sales-history";
 
 export function SalesOrderDetail({ id }: { id: string }) {
   const { expire, session } = useWorkspace();
@@ -99,6 +101,20 @@ export function SalesOrderDetail({ id }: { id: string }) {
               ))}
             </ul>
           </section>
+          {canWrite && !editing && (
+            <SalesActions
+              order={order}
+              onChanged={(message) => {
+                setNotice(message);
+                reload();
+              }}
+              onRefresh={() => {
+                setNotice(undefined);
+                reload();
+              }}
+            />
+          )}
+          <SalesHistory id={order.id} />
         </>
       )}
     </>
