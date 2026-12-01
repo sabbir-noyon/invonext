@@ -1,15 +1,20 @@
 "use client";
 
+import Link from "next/link";
 import { useState, type FormEvent } from "react";
 import { Pagination } from "../pagination";
 import { useWorkspace } from "../portal-session";
 import { displayDate } from "../purchase-orders/order-data";
 import { ReferencePicker, type Reference } from "../reference-picker";
 import { usePortalQuery, type Paginated } from "../use-portal-query";
-import { salesStatuses, type SalesSummary } from "./sales-data";
+import {
+  canChangeSalesOrders,
+  salesStatuses,
+  type SalesSummary,
+} from "./sales-data";
 
 export default function SalesOrdersPage() {
-  const { expire } = useWorkspace();
+  const { expire, session } = useWorkspace();
   const [warehouse, setWarehouse] = useState<Reference | null>(null);
   const [filters, setFilters] = useState({
     q: "",
@@ -44,6 +49,9 @@ export default function SalesOrdersPage() {
   return (
     <>
       <h1>Sales orders</h1>
+      {canChangeSalesOrders(session.role) && (
+        <Link href="/app/sales-orders/new">New sales order</Link>
+      )}
       <section aria-labelledby="sales-results">
         <h2 id="sales-results">Orders</h2>
         <form
@@ -94,7 +102,11 @@ export default function SalesOrdersPage() {
               <ul className="record-list" aria-label="Sales orders">
                 {data.items.map((order) => (
                   <li key={order.id}>
-                    <strong>{order.number}</strong>
+                    <Link
+                      href={`/app/sales-orders/${encodeURIComponent(order.id)}`}
+                    >
+                      {order.number}
+                    </Link>
                     <p>{salesStatuses[order.status]}</p>
                     <p>{order.warehouse.name}</p>
                     <p>
