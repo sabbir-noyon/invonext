@@ -28,11 +28,18 @@ type Balance = StockReference & {
 
 type Movement = StockReference & {
   id: string;
-  type: "RECEIPT";
   quantity: number;
   createdAt: string;
-  receiptLine: { receiptId: string; purchaseOrderId: string };
-};
+} & (
+    | {
+        type: "RECEIPT";
+        receiptLine: { receiptId: string; purchaseOrderId: string };
+      }
+    | {
+        type: "FULFILLMENT";
+        fulfillmentReservation: { id: string; salesOrderId: string };
+      }
+  );
 
 type StockFilters = {
   warehouseId?: string;
@@ -188,11 +195,16 @@ function StockResults({
                     <dl className="detail-facts">
                       <div>
                         <dt>Movement</dt>
-                        <dd>Receipt</dd>
+                        <dd>
+                          {entry.type === "RECEIPT" ? "Receipt" : "Fulfillment"}
+                        </dd>
                       </div>
                       <div>
                         <dt>Quantity</dt>
-                        <dd>+{entry.quantity}</dd>
+                        <dd>
+                          {entry.type === "RECEIPT" ? "+" : "−"}
+                          {entry.quantity}
+                        </dd>
                       </div>
                       <div>
                         <dt>Recorded</dt>
@@ -203,15 +215,31 @@ function StockResults({
                         </dd>
                       </div>
                       <div>
-                        <dt>Receipt reference</dt>
-                        <dd>{entry.receiptLine.receiptId}</dd>
+                        <dt>
+                          {entry.type === "RECEIPT"
+                            ? "Receipt reference"
+                            : "Reservation reference"}
+                        </dt>
+                        <dd>
+                          {entry.type === "RECEIPT"
+                            ? entry.receiptLine.receiptId
+                            : entry.fulfillmentReservation.id}
+                        </dd>
                       </div>
                     </dl>
-                    <Link
-                      href={`/app/purchase-orders/${encodeURIComponent(entry.receiptLine.purchaseOrderId)}`}
-                    >
-                      View purchase order
-                    </Link>
+                    {entry.type === "RECEIPT" ? (
+                      <Link
+                        href={`/app/purchase-orders/${encodeURIComponent(entry.receiptLine.purchaseOrderId)}`}
+                      >
+                        View purchase order
+                      </Link>
+                    ) : (
+                      <Link
+                        href={`/app/sales-orders/${encodeURIComponent(entry.fulfillmentReservation.salesOrderId)}`}
+                      >
+                        View sales order
+                      </Link>
+                    )}
                   </li>
                 ),
               )}
