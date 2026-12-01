@@ -51,15 +51,16 @@ model User {
 }
 
 model Membership {
-  organizationId String         @map("organization_id") @db.Uuid
-  userId         String         @map("user_id") @db.Uuid
-  role           Role
-  createdAt      DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
-  organization   Organization   @relation(fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: Restrict)
-  user           User           @relation(fields: [userId], references: [id], onDelete: Restrict, onUpdate: Restrict)
-  sessions       Session[]
-  auditRecords   AuditRecord[]
-  goodsReceipts  GoodsReceipt[]
+  organizationId   String            @map("organization_id") @db.Uuid
+  userId           String            @map("user_id") @db.Uuid
+  role             Role
+  createdAt        DateTime          @default(now()) @map("created_at") @db.Timestamptz(3)
+  organization     Organization      @relation(fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  user             User              @relation(fields: [userId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  sessions         Session[]
+  auditRecords     AuditRecord[]
+  goodsReceipts    GoodsReceipt[]
+  salesOrderEvents SalesOrderEvent[]
 
   @@id([organizationId, userId])
   @@index([userId])
@@ -108,6 +109,7 @@ model Product {
 }
 
 model Sku {
+  salesOrderLines    SalesOrderLine[]
   purchaseOrderLines PurchaseOrderLine[]
   stockBalances      StockBalance[]
   stockMovements     StockMovement[]
@@ -129,6 +131,7 @@ model Sku {
 }
 
 model Warehouse {
+  salesOrders    SalesOrder[]
   purchaseOrders PurchaseOrder[]
   stockBalances  StockBalance[]
   stockMovements StockMovement[]
@@ -189,6 +192,7 @@ enum PurchaseOrderStatus {
 
 enum StockMovementType {
   RECEIPT
+  FULFILLMENT
 
   @@map("stock_movement_type")
 }
@@ -291,21 +295,119 @@ model StockBalance {
 }
 
 model StockMovement {
-  id             String            @id @default(uuid()) @db.Uuid
-  organizationId String            @map("organization_id") @db.Uuid
-  warehouseId    String            @map("warehouse_id") @db.Uuid
-  skuId          String            @map("sku_id") @db.Uuid
-  receiptLineId  String            @map("receipt_line_id") @db.Uuid
-  type           StockMovementType @default(RECEIPT)
-  quantity       Int
-  createdAt      DateTime          @default(now()) @map("created_at") @db.Timestamptz(3)
-  receiptLine    GoodsReceiptLine  @relation(fields: [organizationId, receiptLineId, warehouseId, skuId, quantity], references: [organizationId, id, warehouseId, skuId, quantity], onDelete: Restrict, onUpdate: Restrict, map: "sm_receipt_line_fk")
-  warehouse      Warehouse         @relation(fields: [organizationId, warehouseId], references: [organizationId, id], onDelete: Restrict, onUpdate: Restrict, map: "sm_warehouse_fk")
-  sku            Sku               @relation(fields: [organizationId, skuId], references: [organizationId, id], onDelete: Restrict, onUpdate: Restrict, map: "sm_sku_fk")
+  id                       String            @id @default(uuid()) @db.Uuid
+  organizationId           String            @map("organization_id") @db.Uuid
+  warehouseId              String            @map("warehouse_id") @db.Uuid
+  skuId                    String            @map("sku_id") @db.Uuid
+  receiptLineId            String?           @map("receipt_line_id") @db.Uuid
+  fulfillmentReservationId String?           @map("fulfillment_reservation_id") @db.Uuid
+  type                     StockMovementType @default(RECEIPT)
+  quantity                 Int
+  createdAt                DateTime          @default(now()) @map("created_at") @db.Timestamptz(3)
+  receiptLine              GoodsReceiptLine? @relation(fields: [organizationId, receiptLineId, warehouseId, skuId, quantity], references: [organizationId, id, warehouseId, skuId, quantity], onDelete: Restrict, onUpdate: Restrict, map: "sm_receipt_line_fk")
+  warehouse                Warehouse         @relation(fields: [organizationId, warehouseId], references: [organizationId, id], onDelete: Restrict, onUpdate: Restrict, map: "sm_warehouse_fk")
+  sku                      Sku               @relation(fields: [organizationId, skuId], references: [organizationId, id], onDelete: Restrict, onUpdate: Restrict, map: "sm_sku_fk")
+
+  fulfillmentReservation SalesReservation? @relation(fields: [organizationId, fulfillmentReservationId, warehouseId, skuId, quantity], references: [organizationId, id, warehouseId, skuId, quantity], onDelete: Restrict, onUpdate: Restrict, map: "sm_fulfillment_reservation_fk")
 
   @@unique([organizationId, receiptLineId], map: "sm_receipt_line_key")
+  @@unique([organizationId, fulfillmentReservationId], map: "sm_fulfillment_reservation_key")
   @@index([organizationId, createdAt, id], map: "sm_history_idx")
   @@index([organizationId, warehouseId, createdAt, id], map: "sm_warehouse_history_idx")
   @@index([organizationId, skuId, createdAt, id], map: "sm_sku_history_idx")
   @@map("stock_movements")
+}
+
+enum SalesOrderStatus {
+  DRAFT
+  RESERVED
+  FULFILLED
+  CANCELLED
+
+  @@map("sales_order_status")
+}
+
+enum SalesOrderAction {
+  RESERVE
+  FULFILL
+  CANCEL
+
+  @@map("sales_order_action")
+}
+
+model SalesOrder {
+  id             String             @id @default(uuid()) @db.Uuid
+  organizationId String             @map("organization_id") @db.Uuid
+  warehouseId    String             @map("warehouse_id") @db.Uuid
+  number         String             @db.VarChar(32)
+  status         SalesOrderStatus   @default(DRAFT)
+  createdAt      DateTime           @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt      DateTime           @updatedAt @map("updated_at") @db.Timestamptz(3)
+  warehouse      Warehouse          @relation(fields: [organizationId, warehouseId], references: [organizationId, id], onDelete: Restrict, onUpdate: Restrict, map: "so_warehouse_fk")
+  lines          SalesOrderLine[]
+  reservations   SalesReservation[]
+  events         SalesOrderEvent[]
+
+  @@unique([organizationId, id], map: "so_org_id_key")
+  @@unique([organizationId, id, warehouseId], map: "so_reservation_parent_key")
+  @@unique([organizationId, number], map: "so_org_number_key")
+  @@index([organizationId, createdAt, id], map: "so_history_idx")
+  @@index([organizationId, status, createdAt, id], map: "so_status_history_idx")
+  @@index([organizationId, warehouseId, createdAt, id], map: "so_warehouse_history_idx")
+  @@map("sales_orders")
+}
+
+model SalesOrderLine {
+  id              String             @id @default(uuid()) @db.Uuid
+  organizationId  String             @map("organization_id") @db.Uuid
+  salesOrderId    String             @map("sales_order_id") @db.Uuid
+  skuId           String             @map("sku_id") @db.Uuid
+  orderedQuantity Int                @map("ordered_quantity")
+  salesOrder      SalesOrder         @relation(fields: [organizationId, salesOrderId], references: [organizationId, id], onDelete: Restrict, onUpdate: Restrict, map: "sol_order_fk")
+  sku             Sku                @relation(fields: [organizationId, skuId], references: [organizationId, id], onDelete: Restrict, onUpdate: Restrict, map: "sol_sku_fk")
+  reservations    SalesReservation[]
+
+  @@unique([organizationId, salesOrderId, skuId], map: "sol_order_sku_key")
+  @@unique([organizationId, salesOrderId, id, skuId, orderedQuantity], map: "sol_reservation_parent_key")
+  @@index([organizationId, skuId], map: "sol_sku_idx")
+  @@map("sales_order_lines")
+}
+
+model SalesReservation {
+  id               String          @id @default(uuid()) @db.Uuid
+  organizationId   String          @map("organization_id") @db.Uuid
+  salesOrderId     String          @map("sales_order_id") @db.Uuid
+  salesOrderLineId String          @map("sales_order_line_id") @db.Uuid
+  warehouseId      String          @map("warehouse_id") @db.Uuid
+  skuId            String          @map("sku_id") @db.Uuid
+  quantity         Int
+  createdAt        DateTime        @default(now()) @map("created_at") @db.Timestamptz(3)
+  salesOrder       SalesOrder      @relation(fields: [organizationId, salesOrderId, warehouseId], references: [organizationId, id, warehouseId], onDelete: Restrict, onUpdate: Restrict, map: "sr_order_warehouse_fk")
+  salesOrderLine   SalesOrderLine  @relation(fields: [organizationId, salesOrderId, salesOrderLineId, skuId, quantity], references: [organizationId, salesOrderId, id, skuId, orderedQuantity], onDelete: Restrict, onUpdate: Restrict, map: "sr_order_line_fk")
+  movements        StockMovement[]
+
+  @@unique([organizationId, salesOrderId, salesOrderLineId], map: "sr_order_line_key")
+  @@unique([organizationId, id, warehouseId, skuId, quantity], map: "sr_movement_parent_key")
+  @@index([organizationId, warehouseId, skuId, salesOrderId], map: "sr_inventory_idx")
+  @@map("sales_reservations")
+}
+
+model SalesOrderEvent {
+  id             String           @id @default(uuid()) @db.Uuid
+  organizationId String           @map("organization_id") @db.Uuid
+  salesOrderId   String           @map("sales_order_id") @db.Uuid
+  actorUserId    String           @map("actor_user_id") @db.Uuid
+  action         SalesOrderAction
+  fromStatus     SalesOrderStatus @map("from_status")
+  toStatus       SalesOrderStatus @map("to_status")
+  idempotencyKey String           @map("idempotency_key") @db.VarChar(100)
+  createdAt      DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
+  salesOrder     SalesOrder       @relation(fields: [organizationId, salesOrderId], references: [organizationId, id], onDelete: Restrict, onUpdate: Restrict, map: "soe_order_fk")
+  actor          Membership       @relation(fields: [organizationId, actorUserId], references: [organizationId, userId], onDelete: Restrict, onUpdate: Restrict, map: "soe_actor_fk")
+
+  @@unique([organizationId, idempotencyKey], map: "soe_request_key")
+  @@unique([organizationId, salesOrderId, action], map: "soe_order_action_key")
+  @@index([organizationId, salesOrderId, createdAt, id], map: "soe_history_idx")
+  @@index([organizationId, actorUserId], map: "soe_actor_idx")
+  @@map("sales_order_events")
 }
