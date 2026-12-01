@@ -20,6 +20,7 @@ import { HttpErrorFilter } from "./http-error.filter.js";
 import { InventoryModule } from "./inventory/index.js";
 import { MutationOriginGuard } from "./mutation-origin.guard.js";
 import { PurchaseModule } from "./purchasing/index.js";
+import { SalesModule } from "./sales/index.js";
 
 @Module({})
 class ApiModule {
@@ -32,6 +33,7 @@ class ApiModule {
         BusinessModule,
         PurchaseModule,
         InventoryModule,
+        SalesModule,
       ],
       controllers: [HealthController],
       providers: [HealthService, { provide: apiConfig, useValue: config }],
