@@ -9,6 +9,7 @@
     "db:provision": "node --env-file-if-exists=../../.env dist/provision.js",
     "verify:phase-one": "node --env-file-if-exists=../../.env --test dist/verification/phase-one.js",
     "verify:phase-two": "node --env-file-if-exists=../../.env --test dist/verification/phase-two.js",
+    "verify:phase-three": "node --env-file-if-exists=../../.env --test dist/verification/phase-three.js",
     "typecheck": "tsc --noEmit",
     "build": "tsc -p tsconfig.build.json",
     "start": "node --env-file-if-exists=../../.env dist/main.js",

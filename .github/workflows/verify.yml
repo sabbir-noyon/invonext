@@ -48,6 +48,7 @@ jobs:
           npm run smoke:queue
           npm run verify:phase-one
           npm run verify:phase-two
+          npm run verify:phase-three
       - name: Stop isolated services
         if: always()
         run: |
