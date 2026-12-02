@@ -19,9 +19,19 @@ const clientMessages: Readonly<Partial<Record<number, string>>> = {
   [HttpStatus.NOT_FOUND]: "Resource not found.",
   [HttpStatus.CONFLICT]:
     "The request conflicts with an existing record or its current state.",
+  [HttpStatus.PAYLOAD_TOO_LARGE]: "The request body is too large.",
   [HttpStatus.UNSUPPORTED_MEDIA_TYPE]: "Send the request as JSON.",
   [HttpStatus.TOO_MANY_REQUESTS]: "Too many requests. Try again shortly.",
 };
+
+function parserStatus(error: unknown): number {
+  if (error && typeof error === "object" && "type" in error) {
+    if (error.type === "entity.too.large") return HttpStatus.PAYLOAD_TOO_LARGE;
+    if (error.type === "encoding.unsupported")
+      return HttpStatus.UNSUPPORTED_MEDIA_TYPE;
+  }
+  return HttpStatus.INTERNAL_SERVER_ERROR;
+}
 
 @Catch()
 export class HttpErrorFilter implements ExceptionFilter {
@@ -29,9 +39,7 @@ export class HttpErrorFilter implements ExceptionFilter {
 
   catch(error: unknown, context: ArgumentsHost): void {
     const status =
-      error instanceof HttpException
-        ? error.getStatus()
-        : HttpStatus.INTERNAL_SERVER_ERROR;
+      error instanceof HttpException ? error.getStatus() : parserStatus(error);
     const message =
       error instanceof InsufficientStockException
         ? insufficientStockMessage

@@ -4,6 +4,7 @@ import {
   type CanActivate,
   type ExecutionContext,
 } from "@nestjs/common";
+import { WEBHOOK_MACHINE } from "./integrations/webhook.js";
 
 type MutationRequest = {
   method: string;
@@ -16,6 +17,9 @@ export class MutationOriginGuard implements CanActivate {
   canActivate(context: ExecutionContext): boolean {
     const request = context.switchToHttp().getRequest<MutationRequest>();
     if (["GET", "HEAD", "OPTIONS"].includes(request.method)) return true;
+    // Only the explicitly marked HMAC-authenticated handler has a machine boundary.
+    if (Reflect.getMetadata(WEBHOOK_MACHINE, context.getHandler()) === true)
+      return true;
 
     if (request.headers.origin !== this.appOrigin)
       throw new ForbiddenException();

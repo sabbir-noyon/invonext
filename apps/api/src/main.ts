@@ -1,8 +1,11 @@
 import "reflect-metadata";
-import type { ServerResponse } from "node:http";
+import type { IncomingMessage, ServerResponse } from "node:http";
 import { type DynamicModule, Module } from "@nestjs/common";
 import { HttpAdapterHost, NestFactory } from "@nestjs/core";
-import { ExpressAdapter } from "@nestjs/platform-express";
+import {
+  ExpressAdapter,
+  type NestExpressApplication,
+} from "@nestjs/platform-express";
 import { DocumentBuilder, SwaggerModule } from "@nestjs/swagger";
 import { AuthModule } from "./auth/index.js";
 import { BusinessModule } from "./business/index.js";
@@ -17,6 +20,11 @@ import { DatabaseModule } from "./database.js";
 import { HealthController } from "./health.controller.js";
 import { apiConfig, HealthService } from "./health.service.js";
 import { HttpErrorFilter } from "./http-error.filter.js";
+import {
+  isJsonContentType,
+  maxPartnerBodyBytes,
+} from "./integrations/contract.js";
+import { WebhookController } from "./integrations/webhook.js";
 import { InventoryModule } from "./inventory/index.js";
 import { MutationOriginGuard } from "./mutation-origin.guard.js";
 import { PurchaseModule } from "./purchasing/index.js";
@@ -35,7 +43,7 @@ class ApiModule {
         InventoryModule,
         SalesModule,
       ],
-      controllers: [HealthController],
+      controllers: [HealthController, WebhookController],
       providers: [HealthService, { provide: apiConfig, useValue: config }],
     };
   }
@@ -47,16 +55,28 @@ async function bootstrap(): Promise<void> {
   if (appOrigin.startsWith("http:")) readLocalMigrationUrl();
   const adapter = new ExpressAdapter();
   adapter.getInstance().disable("x-powered-by");
-  const app = await NestFactory.create(ApiModule.configure(config), adapter, {
-    abortOnError: false,
-    logger: false,
-  });
+  const app = await NestFactory.create<NestExpressApplication>(
+    ApiModule.configure(config),
+    adapter,
+    {
+      abortOnError: false,
+      logger: false,
+    },
+  );
 
   try {
     app.setGlobalPrefix("api/v1");
     app.use((_request: unknown, response: ServerResponse, next: () => void) => {
       response.setHeader("Cache-Control", "no-store");
       next();
+    });
+    app.useBodyParser("raw", {
+      limit: maxPartnerBodyBytes,
+      inflate: false,
+      type: (request: IncomingMessage) =>
+        request.method === "POST" &&
+        /^\/api\/v1\/webhooks\/[^/?]+\/?(?:\?|$)/i.test(request.url ?? "") &&
+        isJsonContentType(request.headers["content-type"]),
     });
     app.useGlobalGuards(new MutationOriginGuard(appOrigin));
     app.useGlobalFilters(new HttpErrorFilter(app.get(HttpAdapterHost)));
