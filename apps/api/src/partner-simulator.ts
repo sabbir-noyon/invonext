@@ -196,6 +196,7 @@ function serve(): void {
       }
       observed.duplicates += 1;
       count(200);
+      response.setHeader("X-InvoNext-Acknowledgement-Id", id);
       return sendJson(response, 200, { id, status: "accepted" });
     }
 
@@ -236,6 +237,7 @@ function serve(): void {
     if (outcome === "accepted-timeout") {
       await delay(7_000, undefined, { ref: false });
     }
+    response.setHeader("X-InvoNext-Acknowledgement-Id", id);
     sendJson(response, 200, { id, status: "accepted" });
   }
 
