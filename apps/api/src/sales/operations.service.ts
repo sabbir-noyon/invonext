@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import {
   ConflictException,
   Injectable,
@@ -44,6 +45,9 @@ const orderSelect = {
 
 type Order = Prisma.SalesOrderGetPayload<{ select: typeof orderSelect }>;
 type TransitionState = "RESERVED" | "FULFILLED" | "CANCELLED";
+type SalesActor =
+  | { actorUserId: string; actorConnectorId?: never }
+  | { actorConnectorId: string; actorUserId?: never };
 
 async function lockRequestKey(
   tx: Transaction,
@@ -182,6 +186,121 @@ async function finish(
   return "CANCELLED";
 }
 
+async function recordTransition(
+  tx: Transaction,
+  organizationId: string,
+  salesOrderId: string,
+  actor: SalesActor,
+  action: SalesAction,
+  fromStatus: Order["status"],
+  toStatus: TransitionState,
+  key: string,
+) {
+  await tx.salesOrder.update({
+    where: { id: salesOrderId, organizationId },
+    data: { status: toStatus },
+  });
+  const event = await tx.salesOrderEvent.create({
+    data: {
+      organizationId,
+      salesOrderId,
+      ...actor,
+      action,
+      fromStatus,
+      toStatus,
+      idempotencyKey: key,
+      createdAt: new Date(),
+    },
+    select: eventSelect,
+  });
+  await tx.auditRecord.create({
+    data: {
+      organizationId,
+      ...actor,
+      action: actionAudit[action],
+      entityType: "sales_order",
+      entityId: salesOrderId,
+    },
+  });
+  return event;
+}
+
+export async function reserveImportedOrder(
+  tx: Transaction,
+  input: {
+    organizationId: string;
+    connectorId: string;
+    warehouseId: string;
+    lines: { skuId: string; orderedQuantity: number }[];
+    idempotencyKey: string;
+  },
+): Promise<{
+  salesOrderId: string;
+  status: "RESERVED" | "INSUFFICIENT_STOCK";
+}> {
+  const { organizationId, connectorId, warehouseId, lines, idempotencyKey } =
+    input;
+  const actor = { actorConnectorId: connectorId };
+  await lockSalesReferences(
+    tx,
+    organizationId,
+    warehouseId,
+    lines.map(({ skuId }) => skuId),
+  );
+  const order = await tx.salesOrder.create({
+    data: {
+      organizationId,
+      warehouseId,
+      number:
+        "SO-" + randomUUID().replaceAll("-", "").slice(0, 24).toUpperCase(),
+    },
+    select: { id: true },
+  });
+  await tx.salesOrderLine.createMany({
+    data: lines.map((line) => ({
+      ...line,
+      organizationId,
+      salesOrderId: order.id,
+    })),
+  });
+  await tx.auditRecord.create({
+    data: {
+      organizationId,
+      ...actor,
+      action: "sales_order.create",
+      entityType: "sales_order",
+      entityId: order.id,
+    },
+  });
+  const draft = await tx.salesOrder.findUniqueOrThrow({
+    where: { id: order.id, organizationId },
+    select: orderSelect,
+  });
+
+  // A shortage preserves the draft, while every provisional stock change rolls back.
+  await tx.$executeRaw`SAVEPOINT import_reservation`;
+  try {
+    await reserve(tx, organizationId, order.id, draft);
+  } catch (error) {
+    if (!(error instanceof InsufficientStockException)) throw error;
+    await tx.$executeRaw`ROLLBACK TO SAVEPOINT import_reservation`;
+    await tx.$executeRaw`RELEASE SAVEPOINT import_reservation`;
+    return { salesOrderId: order.id, status: "INSUFFICIENT_STOCK" };
+  }
+  await tx.$executeRaw`RELEASE SAVEPOINT import_reservation`;
+  await recordTransition(
+    tx,
+    organizationId,
+    order.id,
+    actor,
+    "RESERVE",
+    "DRAFT",
+    "RESERVED",
+    idempotencyKey,
+  );
+  return { salesOrderId: order.id, status: "RESERVED" };
+}
+
 @Injectable()
 export class OperationsService {
   constructor(private readonly db: Database) {}
@@ -224,30 +343,16 @@ export class OperationsService {
           ? await reserve(tx, organizationId, salesOrderId, order)
           : await finish(tx, organizationId, salesOrderId, order, action);
 
-      await tx.salesOrder.update({ where, data: { status: toStatus } });
-      const event = await tx.salesOrderEvent.create({
-        data: {
-          organizationId,
-          salesOrderId,
-          actorUserId: userId,
-          action,
-          fromStatus: order.status,
-          toStatus,
-          idempotencyKey: key,
-          createdAt: new Date(),
-        },
-        select: eventSelect,
-      });
-      await tx.auditRecord.create({
-        data: {
-          organizationId,
-          actorUserId: userId,
-          action: actionAudit[action],
-          entityType: "sales_order",
-          entityId: salesOrderId,
-        },
-      });
-      return event;
+      return recordTransition(
+        tx,
+        organizationId,
+        salesOrderId,
+        { actorUserId: userId },
+        action,
+        order.status,
+        toStatus,
+        key,
+      );
     });
   }
 
