@@ -25,6 +25,7 @@ import {
   maxPartnerBodyBytes,
 } from "./integrations/contract.js";
 import { WebhookController } from "./integrations/webhook.js";
+import { IntegrationVisibilityController } from "./integrations/visibility.js";
 import { InventoryModule } from "./inventory/index.js";
 import { MutationOriginGuard } from "./mutation-origin.guard.js";
 import { PurchaseModule } from "./purchasing/index.js";
@@ -43,7 +44,11 @@ class ApiModule {
         InventoryModule,
         SalesModule,
       ],
-      controllers: [HealthController, WebhookController],
+      controllers: [
+        HealthController,
+        WebhookController,
+        IntegrationVisibilityController,
+      ],
       providers: [HealthService, { provide: apiConfig, useValue: config }],
     };
   }
