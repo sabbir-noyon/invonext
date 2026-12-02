@@ -109,19 +109,20 @@ model Product {
 }
 
 model Sku {
-  salesOrderLines    SalesOrderLine[]
-  purchaseOrderLines PurchaseOrderLine[]
-  stockBalances      StockBalance[]
-  stockMovements     StockMovement[]
-  id                 String              @id @default(uuid()) @db.Uuid
-  organizationId     String              @map("organization_id") @db.Uuid
-  productId          String              @map("product_id") @db.Uuid
-  code               String              @db.VarChar(64)
-  name               String              @db.VarChar(120)
-  archivedAt         DateTime?           @map("archived_at") @db.Timestamptz(3)
-  createdAt          DateTime            @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt          DateTime            @updatedAt @map("updated_at") @db.Timestamptz(3)
-  product            Product             @relation(fields: [organizationId, productId], references: [organizationId, id], onDelete: Restrict, onUpdate: Restrict)
+  externalSkuReferences ExternalSkuReference[]
+  salesOrderLines       SalesOrderLine[]
+  purchaseOrderLines    PurchaseOrderLine[]
+  stockBalances         StockBalance[]
+  stockMovements        StockMovement[]
+  id                    String                 @id @default(uuid()) @db.Uuid
+  organizationId        String                 @map("organization_id") @db.Uuid
+  productId             String                 @map("product_id") @db.Uuid
+  code                  String                 @db.VarChar(64)
+  name                  String                 @db.VarChar(120)
+  archivedAt            DateTime?              @map("archived_at") @db.Timestamptz(3)
+  createdAt             DateTime               @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt             DateTime               @updatedAt @map("updated_at") @db.Timestamptz(3)
+  product               Product                @relation(fields: [organizationId, productId], references: [organizationId, id], onDelete: Restrict, onUpdate: Restrict)
 
   @@unique([organizationId, id])
   @@unique([organizationId, code])
@@ -131,18 +132,19 @@ model Sku {
 }
 
 model Warehouse {
-  salesOrders    SalesOrder[]
-  purchaseOrders PurchaseOrder[]
-  stockBalances  StockBalance[]
-  stockMovements StockMovement[]
-  id             String          @id @default(uuid()) @db.Uuid
-  organizationId String          @map("organization_id") @db.Uuid
-  name           String          @db.VarChar(120)
-  location       String?         @db.VarChar(200)
-  archivedAt     DateTime?       @map("archived_at") @db.Timestamptz(3)
-  createdAt      DateTime        @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt      DateTime        @updatedAt @map("updated_at") @db.Timestamptz(3)
-  organization   Organization    @relation(fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  integrationConnectors IntegrationConnector[]
+  salesOrders           SalesOrder[]
+  purchaseOrders        PurchaseOrder[]
+  stockBalances         StockBalance[]
+  stockMovements        StockMovement[]
+  id                    String                 @id @default(uuid()) @db.Uuid
+  organizationId        String                 @map("organization_id") @db.Uuid
+  name                  String                 @db.VarChar(120)
+  location              String?                @db.VarChar(200)
+  archivedAt            DateTime?              @map("archived_at") @db.Timestamptz(3)
+  createdAt             DateTime               @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt             DateTime               @updatedAt @map("updated_at") @db.Timestamptz(3)
+  organization          Organization           @relation(fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: Restrict)
 
   @@unique([organizationId, id])
   @@index([organizationId, archivedAt, name, id])
@@ -166,14 +168,17 @@ model Supplier {
 }
 
 model AuditRecord {
-  id             String     @id @default(uuid()) @db.Uuid
-  organizationId String     @map("organization_id") @db.Uuid
-  actorUserId    String     @map("actor_user_id") @db.Uuid
-  action         String     @db.VarChar(64)
-  entityType     String     @map("entity_type") @db.VarChar(32)
-  entityId       String     @map("entity_id") @db.Uuid
-  createdAt      DateTime   @default(now()) @map("created_at") @db.Timestamptz(3)
-  actor          Membership @relation(fields: [organizationId, actorUserId], references: [organizationId, userId], onDelete: Restrict, onUpdate: Restrict)
+  id             String      @id @default(uuid()) @db.Uuid
+  organizationId String      @map("organization_id") @db.Uuid
+  actorUserId    String?     @map("actor_user_id") @db.Uuid
+  action         String      @db.VarChar(64)
+  entityType     String      @map("entity_type") @db.VarChar(32)
+  entityId       String      @map("entity_id") @db.Uuid
+  createdAt      DateTime    @default(now()) @map("created_at") @db.Timestamptz(3)
+  actor          Membership? @relation(fields: [organizationId, actorUserId], references: [organizationId, userId], onDelete: Restrict, onUpdate: Restrict)
+
+  actorConnectorId String?               @map("actor_connector_id") @db.Uuid
+  actorConnector   IntegrationConnector? @relation(fields: [organizationId, actorConnectorId], references: [organizationId, id], onDelete: Restrict, onUpdate: Restrict)
 
   @@index([organizationId, createdAt, id])
   @@index([organizationId, actorUserId])
@@ -336,17 +341,18 @@ enum SalesOrderAction {
 }
 
 model SalesOrder {
-  id             String             @id @default(uuid()) @db.Uuid
-  organizationId String             @map("organization_id") @db.Uuid
-  warehouseId    String             @map("warehouse_id") @db.Uuid
-  number         String             @db.VarChar(32)
-  status         SalesOrderStatus   @default(DRAFT)
-  createdAt      DateTime           @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt      DateTime           @updatedAt @map("updated_at") @db.Timestamptz(3)
-  warehouse      Warehouse          @relation(fields: [organizationId, warehouseId], references: [organizationId, id], onDelete: Restrict, onUpdate: Restrict, map: "so_warehouse_fk")
-  lines          SalesOrderLine[]
-  reservations   SalesReservation[]
-  events         SalesOrderEvent[]
+  externalOrderReferences ExternalOrderReference[]
+  id                      String                   @id @default(uuid()) @db.Uuid
+  organizationId          String                   @map("organization_id") @db.Uuid
+  warehouseId             String                   @map("warehouse_id") @db.Uuid
+  number                  String                   @db.VarChar(32)
+  status                  SalesOrderStatus         @default(DRAFT)
+  createdAt               DateTime                 @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt               DateTime                 @updatedAt @map("updated_at") @db.Timestamptz(3)
+  warehouse               Warehouse                @relation(fields: [organizationId, warehouseId], references: [organizationId, id], onDelete: Restrict, onUpdate: Restrict, map: "so_warehouse_fk")
+  lines                   SalesOrderLine[]
+  reservations            SalesReservation[]
+  events                  SalesOrderEvent[]
 
   @@unique([organizationId, id], map: "so_org_id_key")
   @@unique([organizationId, id, warehouseId], map: "so_reservation_parent_key")
@@ -396,18 +402,148 @@ model SalesOrderEvent {
   id             String           @id @default(uuid()) @db.Uuid
   organizationId String           @map("organization_id") @db.Uuid
   salesOrderId   String           @map("sales_order_id") @db.Uuid
-  actorUserId    String           @map("actor_user_id") @db.Uuid
+  actorUserId    String?          @map("actor_user_id") @db.Uuid
   action         SalesOrderAction
   fromStatus     SalesOrderStatus @map("from_status")
   toStatus       SalesOrderStatus @map("to_status")
   idempotencyKey String           @map("idempotency_key") @db.VarChar(100)
   createdAt      DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
   salesOrder     SalesOrder       @relation(fields: [organizationId, salesOrderId], references: [organizationId, id], onDelete: Restrict, onUpdate: Restrict, map: "soe_order_fk")
-  actor          Membership       @relation(fields: [organizationId, actorUserId], references: [organizationId, userId], onDelete: Restrict, onUpdate: Restrict, map: "soe_actor_fk")
+  actor          Membership?      @relation(fields: [organizationId, actorUserId], references: [organizationId, userId], onDelete: Restrict, onUpdate: Restrict, map: "soe_actor_fk")
+
+  actorConnectorId String?               @map("actor_connector_id") @db.Uuid
+  actorConnector   IntegrationConnector? @relation(fields: [organizationId, actorConnectorId], references: [organizationId, id], onDelete: Restrict, onUpdate: Restrict)
 
   @@unique([organizationId, idempotencyKey], map: "soe_request_key")
   @@unique([organizationId, salesOrderId, action], map: "soe_order_action_key")
   @@index([organizationId, salesOrderId, createdAt, id], map: "soe_history_idx")
   @@index([organizationId, actorUserId], map: "soe_actor_idx")
   @@map("sales_order_events")
+}
+
+enum InboundStatus {
+  PENDING
+  RESERVED
+  INSUFFICIENT_STOCK
+  REJECTED
+
+  @@map("inbound_status")
+}
+
+enum OutboxKind {
+  PROCESS
+  ACK
+
+  @@map("outbox_kind")
+}
+
+model IntegrationConnector {
+  id             String                 @id @default(uuid()) @db.Uuid
+  organizationId String                 @map("organization_id") @db.Uuid
+  warehouseId    String                 @map("warehouse_id") @db.Uuid
+  name           String                 @db.VarChar(120)
+  active         Boolean                @default(true)
+  secretBox      String                 @map("secret_box") @db.VarChar(256)
+  createdAt      DateTime               @default(now()) @map("created_at") @db.Timestamptz(3)
+  warehouse      Warehouse              @relation(fields: [organizationId, warehouseId], references: [organizationId, id], onDelete: Restrict, onUpdate: Restrict)
+  skuReferences  ExternalSkuReference[]
+  events         InboundEvent[]
+  auditRecords   AuditRecord[]
+  salesEvents    SalesOrderEvent[]
+
+  @@unique([organizationId, id])
+  @@unique([organizationId, name])
+  @@index([organizationId, warehouseId])
+  @@map("integration_connectors")
+}
+
+model ExternalSkuReference {
+  organizationId String               @map("organization_id") @db.Uuid
+  connectorId    String               @map("connector_id") @db.Uuid
+  externalSku    String               @map("external_sku") @db.VarChar(100)
+  skuId          String               @map("sku_id") @db.Uuid
+  connector      IntegrationConnector @relation(fields: [organizationId, connectorId], references: [organizationId, id], onDelete: Restrict, onUpdate: Restrict)
+  sku            Sku                  @relation(fields: [organizationId, skuId], references: [organizationId, id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@id([organizationId, connectorId, externalSku])
+  @@index([organizationId, skuId])
+  @@map("external_sku_references")
+}
+
+model InboundEvent {
+  id              String                   @id @default(uuid()) @db.Uuid
+  organizationId  String                   @map("organization_id") @db.Uuid
+  connectorId     String                   @map("connector_id") @db.Uuid
+  externalEventId String                   @map("external_event_id") @db.VarChar(100)
+  externalOrderId String                   @map("external_order_id") @db.VarChar(100)
+  fingerprint     String                   @db.Char(64)
+  payload         Json
+  status          InboundStatus            @default(PENDING)
+  outcomeCode     String?                  @map("outcome_code") @db.VarChar(64)
+  createdAt       DateTime                 @default(now()) @map("created_at") @db.Timestamptz(3)
+  processedAt     DateTime?                @map("processed_at") @db.Timestamptz(3)
+  connector       IntegrationConnector     @relation(fields: [organizationId, connectorId], references: [organizationId, id], onDelete: Restrict, onUpdate: Restrict)
+  outboxEvents    OutboxEvent[]
+  orderReferences ExternalOrderReference[]
+
+  @@unique([organizationId, connectorId, externalEventId])
+  @@unique([organizationId, connectorId, id])
+  @@index([organizationId, createdAt, id])
+  @@index([organizationId, status, createdAt, id])
+  @@map("inbound_events")
+}
+
+model ExternalOrderReference {
+  organizationId  String       @map("organization_id") @db.Uuid
+  connectorId     String       @map("connector_id") @db.Uuid
+  externalOrderId String       @map("external_order_id") @db.VarChar(100)
+  salesOrderId    String?      @map("sales_order_id") @db.Uuid
+  inboundEventId  String       @map("inbound_event_id") @db.Uuid
+  inboundEvent    InboundEvent @relation(fields: [organizationId, connectorId, inboundEventId], references: [organizationId, connectorId, id], onDelete: Restrict, onUpdate: Restrict)
+  salesOrder      SalesOrder?  @relation(fields: [organizationId, salesOrderId], references: [organizationId, id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@id([organizationId, connectorId, externalOrderId])
+  @@unique([organizationId, salesOrderId])
+  @@index([organizationId, connectorId, inboundEventId])
+  @@map("external_order_references")
+}
+
+model OutboxEvent {
+  id             String               @id @default(uuid()) @db.Uuid
+  organizationId String               @map("organization_id") @db.Uuid
+  connectorId    String               @map("connector_id") @db.Uuid
+  inboundEventId String               @map("inbound_event_id") @db.Uuid
+  kind           OutboxKind
+  attempts       Int                  @default(0)
+  createdAt      DateTime             @default(now()) @map("created_at") @db.Timestamptz(3)
+  availableAt    DateTime             @default(now()) @map("available_at") @db.Timestamptz(3)
+  leaseUntil     DateTime?            @map("lease_until") @db.Timestamptz(3)
+  claimToken     String?              @map("claim_token") @db.Uuid
+  completedAt    DateTime?            @map("completed_at") @db.Timestamptz(3)
+  failedAt       DateTime?            @map("failed_at") @db.Timestamptz(3)
+  lastError      String?              @map("last_error") @db.VarChar(64)
+  inboundEvent   InboundEvent         @relation(fields: [organizationId, connectorId, inboundEventId], references: [organizationId, connectorId, id], onDelete: Restrict, onUpdate: Restrict)
+  attemptRecords IntegrationAttempt[]
+
+  @@unique([inboundEventId, kind])
+  @@unique([organizationId, connectorId, id])
+  @@index([availableAt, id])
+  @@index([organizationId, connectorId, inboundEventId])
+  @@map("outbox_events")
+}
+
+model IntegrationAttempt {
+  id             String      @id @default(uuid()) @db.Uuid
+  organizationId String      @map("organization_id") @db.Uuid
+  connectorId    String      @map("connector_id") @db.Uuid
+  outboxEventId  String      @map("outbox_event_id") @db.Uuid
+  number         Int
+  status         String      @db.VarChar(32)
+  code           String?     @db.VarChar(64)
+  createdAt      DateTime    @default(now()) @map("created_at") @db.Timestamptz(3)
+  outboxEvent    OutboxEvent @relation(fields: [organizationId, connectorId, outboxEventId], references: [organizationId, connectorId, id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([outboxEventId, number])
+  @@index([organizationId, connectorId, outboxEventId])
+  @@map("integration_attempts")
 }
