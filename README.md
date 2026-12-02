@@ -99,3 +99,7 @@ Use **Purchase orders** to create a draft for an active supplier, warehouse and 
 Use **Sales orders** to create a draft with one fulfillment warehouse, then reserve every line together. Fulfill a reserved order to dispatch its stock or cancel it to release the reservation. **Stock** shows both receipts and dispatches in the movement history. See the [sales order lifecycle and stock rules](docs/architecture/0004-sales-orders.md).
 
 `npm.cmd run verify:phase-three` checks the sales lifecycle, concurrent allocation and stock reconciliation against the running isolated API and PostgreSQL.
+
+## Partner integrations
+
+The local partner simulator sends signed external orders and receives authenticated acknowledgements through real HTTP. Use **Integrations** to follow a durable inbound receipt, its linked sales order, and delivery attempts. See the [partner protocol and local setup](docs/architecture/0005-partner-integration.md).
