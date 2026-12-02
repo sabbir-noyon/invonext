@@ -1,6 +1,22 @@
-import { Worker } from "bullmq";
+import { Queue, Worker } from "bullmq";
 import { Redis } from "ioredis";
-import { ConfigurationError, readQueueConfig } from "./config.js";
+import {
+  ConfigurationError,
+  readLocalMigrationUrl,
+  readQueueConfig,
+} from "./config.js";
+import { Database } from "./database.js";
+import { deliverAcknowledgement } from "./integrations/delivery.js";
+import {
+  dispatchOutbox,
+  integrationJob,
+  integrationQueue,
+  settleOutboxClaim,
+  startOutboxAttempt,
+  type IntegrationJob,
+  type OutboxClaim,
+} from "./integrations/dispatcher.js";
+import { processInboundEvent } from "./integrations/processor.js";
 import {
   smokeJob,
   smokeQueue,
@@ -8,56 +24,140 @@ import {
   type SmokeResult,
 } from "./queue.js";
 
+async function processIntegration(db: Database, data: unknown): Promise<void> {
+  let claim: OutboxClaim | undefined;
+  try {
+    claim = await startOutboxAttempt(db, data);
+    if (!claim) return;
+    if (claim.kind === "PROCESS") {
+      await processInboundEvent(db, claim);
+    } else {
+      const result = await deliverAcknowledgement(db, claim);
+      if (result.status === "SUCCEEDED") {
+        await settleOutboxClaim(db, claim, { status: "SUCCEEDED" });
+      } else if (result.status === "RETRY" || result.status === "FAILED") {
+        await settleOutboxClaim(db, claim, {
+          status: result.status,
+          code: result.code,
+        });
+      }
+    }
+  } catch {
+    if (!claim) throw new Error("Integration attempt could not start.");
+    try {
+      await settleOutboxClaim(db, claim, {
+        status: "RETRY",
+        code: claim.kind === "PROCESS" ? "PROCESS_ERROR" : "ACK_UNAVAILABLE",
+      });
+    } catch {
+      // A later dispatcher pass recovers the expired claim.
+      console.error("Integration attempt could not be settled.");
+    }
+  }
+}
+
 async function startWorker(): Promise<void> {
   const { prefix, redisUrl } = readQueueConfig();
-  const connection = new Redis(redisUrl, {
+  const db = new Database(readLocalMigrationUrl());
+  const consumer = new Redis(redisUrl, {
     connectTimeout: 2_000,
     maxRetriesPerRequest: null,
   });
-  connection.on("error", () => {
-    // The worker reports connection errors without exposing connection details.
+  const producer = new Redis(redisUrl, {
+    connectTimeout: 1_000,
+    commandTimeout: 1_500,
+    enableOfflineQueue: false,
+    maxRetriesPerRequest: 0,
+  });
+  consumer.on("error", () => {
+    // Queue workers handle reconnecting.
+  });
+  producer.on("error", () => {
+    // Pending work remains in PostgreSQL.
   });
 
+  const queue = new Queue<IntegrationJob>(integrationQueue, {
+    connection: producer,
+    prefix,
+  });
+  queue.on("error", () => {
+    // Dispatch can retry without losing PostgreSQL work.
+  });
+
+  const smoke = new Worker<SmokeData, SmokeResult>(
+    smokeQueue,
+    async (job) => {
+      if (job.name !== smokeJob || !job.id)
+        throw new Error("Unsupported foundation job.");
+      return { jobId: job.id, processed: true };
+    },
+    { connection: consumer, prefix },
+  );
+  const integration = new Worker<IntegrationJob>(
+    integrationQueue,
+    async (job) => {
+      if (job.name === integrationJob) await processIntegration(db, job.data);
+    },
+    { connection: consumer, prefix, concurrency: 1 },
+  );
+  smoke.on("error", () =>
+    console.error(
+      "InvoNext worker could not reach or process the foundation queue.",
+    ),
+  );
+  smoke.on("completed", () =>
+    console.log("InvoNext worker completed a foundation job."),
+  );
+  integration.on("error", () =>
+    console.error(
+      "InvoNext worker could not reach or process the integration queue.",
+    ),
+  );
+
+  const controller = new AbortController();
+  const dispatch = dispatchOutbox(
+    db,
+    queue,
+    () => producer.status === "ready",
+    controller.signal,
+  );
+  let closing: Promise<void> | undefined;
+
+  function stop(): Promise<void> {
+    if (closing) return closing;
+    controller.abort();
+    closing = (async () => {
+      const stopped = await Promise.allSettled([
+        dispatch,
+        smoke.close(),
+        integration.close(),
+      ]);
+      const closedQueue = await Promise.allSettled([queue.close()]);
+      producer.disconnect();
+      consumer.disconnect();
+      const closedDatabase = await Promise.allSettled([db.$disconnect()]);
+      if (
+        [...stopped, ...closedQueue, ...closedDatabase].some(
+          ({ status }) => status === "rejected",
+        )
+      ) {
+        console.error("InvoNext worker could not close cleanly.");
+        process.exitCode = 1;
+      }
+    })();
+    return closing;
+  }
+
+  process.once("SIGINT", () => void stop());
+  process.once("SIGTERM", () => void stop());
   try {
-    const worker = new Worker<SmokeData, SmokeResult>(
-      smokeQueue,
-      async (job) => {
-        if (job.name !== smokeJob || !job.id) {
-          throw new Error("Unsupported foundation job.");
-        }
-        return { jobId: job.id, processed: true };
-      },
-      { connection, prefix },
-    );
-    worker.on("error", () =>
-      console.error("InvoNext worker could not reach or process the queue."),
-    );
-    worker.on("completed", (job) =>
-      console.log(`InvoNext worker completed job ${job.id}.`),
-    );
-
-    const stop = () => {
-      void worker
-        .close()
-        .catch(() => {
-          console.error("InvoNext worker could not close cleanly.");
-          process.exitCode = 1;
-        })
-        .finally(() => connection.disconnect());
-    };
-    process.once("SIGINT", stop);
-    process.once("SIGTERM", stop);
-
-    try {
-      await worker.waitUntilReady();
-      console.log("InvoNext worker connected to the queue.");
-    } catch (error) {
-      stop();
-      throw error;
-    }
+    await Promise.all([smoke.waitUntilReady(), integration.waitUntilReady()]);
+    if (!controller.signal.aborted)
+      console.log("InvoNext worker connected to the queues.");
   } catch (error) {
-    connection.disconnect();
-    throw error;
+    const stopping = controller.signal.aborted;
+    await stop();
+    if (!stopping) throw error;
   }
 }
 
