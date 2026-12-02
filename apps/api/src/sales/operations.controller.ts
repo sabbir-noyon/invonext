@@ -169,11 +169,14 @@ export class OperationsController {
   ) {
     assertExpectedOrganization(principal, organization);
     requireEmptyBody(body);
+    const requestKey = idempotencyKey(key);
+    if (requestKey.toLowerCase().startsWith("external-"))
+      throw new BadRequestException("Invalid idempotency key.");
     return this.operations.transition(
       principal,
       resourceId(id).toLowerCase(),
       action,
-      idempotencyKey(key),
+      requestKey,
     );
   }
 

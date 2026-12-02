@@ -241,6 +241,7 @@ export async function reserveImportedOrder(
   const { organizationId, connectorId, warehouseId, lines, idempotencyKey } =
     input;
   const actor = { actorConnectorId: connectorId };
+  await lockRequestKey(tx, organizationId, idempotencyKey);
   await lockSalesReferences(
     tx,
     organizationId,
