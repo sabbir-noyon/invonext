@@ -43,6 +43,7 @@ const links = [
   ["/app/purchase-orders", "Purchase orders"],
   ["/app/sales-orders", "Sales orders"],
   ["/app/stock", "Stock"],
+  ["/app/integrations", "Integrations"],
 ] as const;
 
 export function useWorkspace() {
