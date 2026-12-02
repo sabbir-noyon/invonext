@@ -23,6 +23,7 @@
     "verify:phase-one": "npm run verify:phase-one -w @invonext/api",
     "verify:phase-two": "npm run verify:phase-two -w @invonext/api",
     "verify:phase-three": "npm run verify:phase-three -w @invonext/api",
+    "verify:phase-four": "npm run verify:phase-four -w @invonext/api",
     "start:api": "npm run start -w @invonext/api",
     "start:web": "npm run start -w @invonext/web",
     "start:worker": "npm run worker -w @invonext/api",
