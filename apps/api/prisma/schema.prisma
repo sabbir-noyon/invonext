@@ -61,6 +61,7 @@ model Membership {
   auditRecords     AuditRecord[]
   goodsReceipts    GoodsReceipt[]
   salesOrderEvents SalesOrderEvent[]
+  stockAdjustments StockAdjustment[]
 
   @@id([organizationId, userId])
   @@index([userId])
@@ -114,6 +115,7 @@ model Sku {
   purchaseOrderLines    PurchaseOrderLine[]
   stockBalances         StockBalance[]
   stockMovements        StockMovement[]
+  stockAdjustments      StockAdjustment[]
   id                    String                 @id @default(uuid()) @db.Uuid
   organizationId        String                 @map("organization_id") @db.Uuid
   productId             String                 @map("product_id") @db.Uuid
@@ -137,6 +139,7 @@ model Warehouse {
   purchaseOrders        PurchaseOrder[]
   stockBalances         StockBalance[]
   stockMovements        StockMovement[]
+  stockAdjustments      StockAdjustment[]
   id                    String                 @id @default(uuid()) @db.Uuid
   organizationId        String                 @map("organization_id") @db.Uuid
   name                  String                 @db.VarChar(120)
@@ -198,6 +201,7 @@ enum PurchaseOrderStatus {
 enum StockMovementType {
   RECEIPT
   FULFILLMENT
+  ADJUSTMENT
 
   @@map("stock_movement_type")
 }
@@ -306,6 +310,7 @@ model StockMovement {
   skuId                    String            @map("sku_id") @db.Uuid
   receiptLineId            String?           @map("receipt_line_id") @db.Uuid
   fulfillmentReservationId String?           @map("fulfillment_reservation_id") @db.Uuid
+  adjustmentId             String?           @map("adjustment_id") @db.Uuid
   type                     StockMovementType @default(RECEIPT)
   quantity                 Int
   createdAt                DateTime          @default(now()) @map("created_at") @db.Timestamptz(3)
@@ -314,13 +319,40 @@ model StockMovement {
   sku                      Sku               @relation(fields: [organizationId, skuId], references: [organizationId, id], onDelete: Restrict, onUpdate: Restrict, map: "sm_sku_fk")
 
   fulfillmentReservation SalesReservation? @relation(fields: [organizationId, fulfillmentReservationId, warehouseId, skuId, quantity], references: [organizationId, id, warehouseId, skuId, quantity], onDelete: Restrict, onUpdate: Restrict, map: "sm_fulfillment_reservation_fk")
+  adjustment             StockAdjustment?  @relation(fields: [organizationId, adjustmentId, warehouseId, skuId, quantity], references: [organizationId, id, warehouseId, skuId, magnitude], onDelete: Restrict, onUpdate: Restrict, map: "sm_adjustment_fk")
 
   @@unique([organizationId, receiptLineId], map: "sm_receipt_line_key")
   @@unique([organizationId, fulfillmentReservationId], map: "sm_fulfillment_reservation_key")
+  @@unique([organizationId, adjustmentId], map: "sm_adjustment_key")
   @@index([organizationId, createdAt, id], map: "sm_history_idx")
   @@index([organizationId, warehouseId, createdAt, id], map: "sm_warehouse_history_idx")
   @@index([organizationId, skuId, createdAt, id], map: "sm_sku_history_idx")
   @@map("stock_movements")
+}
+
+model StockAdjustment {
+  id             String          @id @default(uuid()) @db.Uuid
+  organizationId String          @map("organization_id") @db.Uuid
+  warehouseId    String          @map("warehouse_id") @db.Uuid
+  skuId          String          @map("sku_id") @db.Uuid
+  actorUserId    String          @map("actor_user_id") @db.Uuid
+  idempotencyKey String          @map("idempotency_key") @db.VarChar(100)
+  requestHash    String          @map("request_hash") @db.Char(64)
+  quantity       Int
+  magnitude      Int
+  reason         String          @db.VarChar(500)
+  createdAt      DateTime        @default(now()) @map("created_at") @db.Timestamptz(3)
+  warehouse      Warehouse       @relation(fields: [organizationId, warehouseId], references: [organizationId, id], onDelete: Restrict, onUpdate: Restrict, map: "sa_warehouse_fk")
+  sku            Sku             @relation(fields: [organizationId, skuId], references: [organizationId, id], onDelete: Restrict, onUpdate: Restrict, map: "sa_sku_fk")
+  actor          Membership      @relation(fields: [organizationId, actorUserId], references: [organizationId, userId], onDelete: Restrict, onUpdate: Restrict, map: "sa_actor_fk")
+  movements      StockMovement[]
+
+  @@unique([organizationId, idempotencyKey], map: "sa_request_key")
+  @@unique([organizationId, id, warehouseId, skuId, magnitude], map: "sa_movement_parent_key")
+  @@index([organizationId, warehouseId], map: "sa_warehouse_idx")
+  @@index([organizationId, skuId], map: "sa_sku_idx")
+  @@index([organizationId, actorUserId], map: "sa_actor_idx")
+  @@map("stock_adjustments")
 }
 
 enum SalesOrderStatus {
