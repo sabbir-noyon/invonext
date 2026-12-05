@@ -1,28 +1,33 @@
 "use client";
 
 import Link from "next/link";
-import { useState, type FormEvent } from "react";
+import { useRouter } from "next/navigation";
+import type { FormEvent } from "react";
 import { Pagination } from "../pagination";
 import { useWorkspace } from "../portal-session";
 import { displayDate } from "../purchase-orders/order-data";
 import { usePortalQuery, type Paginated } from "../use-portal-query";
 import {
+  connectorLabels,
   eventLabels,
+  integrationUrl,
+  readIntegrationFilters,
   type Connector,
   type IntegrationEvent,
+  type IntegrationFilters,
+  type IntegrationView,
 } from "./integration-data";
-
-const connectorLabels = { active: "Active", inactive: "Inactive" };
 
 export function IntegrationList({
   view,
-  connectorId,
+  filters,
 }: {
-  view: "connectors" | "events";
-  connectorId?: string;
+  view: IntegrationView;
+  filters: IntegrationFilters;
 }) {
   const { expire } = useWorkspace();
-  const [filters, setFilters] = useState({ q: "", status: "all", page: 1 });
+  const router = useRouter();
+  const { connectorId } = filters;
   const isConnectors = view === "connectors";
   const params = new URLSearchParams({
     q: filters.q,
@@ -35,15 +40,22 @@ export function IntegrationList({
     Paginated<Connector | IntegrationEvent>
   >(`/integrations/${view}?${params}`, expire);
 
+  function navigate(next: IntegrationFilters) {
+    const path = integrationUrl(view, next);
+    if (path === integrationUrl(view, filters)) reload();
+    else router.push(path, { scroll: false });
+  }
+
   function applyFilters(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const values = new FormData(event.currentTarget);
-    setFilters({
-      q: String(values.get("q") ?? "").trim(),
-      status: String(values.get("status") ?? "all"),
-      page: 1,
-    });
-    reload();
+    navigate(
+      readIntegrationFilters(view, {
+        connectorId,
+        q: String(values.get("q") ?? ""),
+        status: String(values.get("status") ?? ""),
+      }),
+    );
   }
 
   return (
@@ -63,7 +75,13 @@ export function IntegrationList({
           <h1>Inbound events</h1>
           {connectorId && (
             <p>
-              <Link href="/app/integrations/events">
+              <Link
+                href={integrationUrl(view, {
+                  ...filters,
+                  page: 1,
+                  connectorId: undefined,
+                })}
+              >
                 Clear connector filter
               </Link>
             </p>
@@ -75,17 +93,23 @@ export function IntegrationList({
           {isConnectors ? "Connectors" : "Events"}
         </h2>
         <form
+          key={JSON.stringify([connectorId, filters.q, filters.status])}
           className="portal-actions"
           aria-label={isConnectors ? "Connector filters" : "Event filters"}
           onSubmit={applyFilters}
         >
           <label>
             {isConnectors ? "Connector name" : "External event or order ID"}
-            <input type="search" name="q" maxLength={100} />
+            <input
+              type="search"
+              name="q"
+              maxLength={100}
+              defaultValue={filters.q}
+            />
           </label>
           <label>
             Status
-            <select name="status">
+            <select name="status" defaultValue={filters.status}>
               <option value="all">All</option>
               {Object.entries(isConnectors ? connectorLabels : eventLabels).map(
                 ([value, label]) => (
@@ -97,6 +121,18 @@ export function IntegrationList({
             </select>
           </label>
           <button type="submit">Apply filters</button>
+          {(filters.q || filters.status !== "all") && (
+            <Link
+              href={integrationUrl(view, {
+                q: "",
+                status: "all",
+                page: 1,
+                connectorId,
+              })}
+            >
+              Reset filters
+            </Link>
+          )}
         </form>
         {loading && (
           <p role="status">
@@ -137,9 +173,7 @@ export function IntegrationList({
                     </li>
                   ) : (
                     <li key={item.id}>
-                      <Link
-                        href={`/app/integrations/events/${encodeURIComponent(item.id)}`}
-                      >
+                      <Link href={integrationUrl("events", filters, item.id)}>
                         {item.externalEventId}
                       </Link>
                       <p>
@@ -159,7 +193,7 @@ export function IntegrationList({
             <Pagination
               data={data}
               label={isConnectors ? "Connector pages" : "Event pages"}
-              onPage={(page) => setFilters({ ...filters, page })}
+              onPage={(page) => navigate({ ...filters, page })}
             />
           </>
         )}

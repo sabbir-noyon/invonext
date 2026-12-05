@@ -1,13 +1,17 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { Pagination } from "../../../pagination";
 import { useWorkspace } from "../../../portal-session";
 import { displayDate } from "../../../purchase-orders/order-data";
 import { usePortalQuery } from "../../../use-portal-query";
 import {
   eventLabels,
+  integrationUrl,
   outboxLabels,
   type IntegrationEventDetail,
+  type IntegrationFilters,
 } from "../../integration-data";
 
 const attemptLabels: Record<string, string> = {
@@ -22,7 +26,16 @@ function EventTime({ value }: { value: string }) {
   return <time dateTime={value}>{displayDate(value)}</time>;
 }
 
-export function EventDetail({ id }: { id: string }) {
+export function EventDetail({
+  id,
+  returnFilters,
+  attemptPage,
+}: {
+  id: string;
+  returnFilters: IntegrationFilters;
+  attemptPage: number;
+}) {
+  const router = useRouter();
   const { expire } = useWorkspace();
   const {
     data: event,
@@ -35,11 +48,16 @@ export function EventDetail({ id }: { id: string }) {
   );
   const order = event?.externalOrderReference?.salesOrder;
   const outboxById = new Map(event?.outbox.map(({ id, kind }) => [id, kind]));
+  const limit = 5;
+  const total = event?.attempts.length ?? 0;
+  const page = Math.min(attemptPage, Math.max(1, Math.ceil(total / limit)));
 
   return (
     <>
       <p>
-        <Link href="/app/integrations/events">Back to inbound events</Link>
+        <Link href={integrationUrl("events", returnFilters)}>
+          Back to inbound events
+        </Link>
       </p>
       <h1>{event ? `Event ${event.externalEventId}` : "Integration event"}</h1>
       {loading && <p role="status">Loading event…</p>}
@@ -113,35 +131,48 @@ export function EventDetail({ id }: { id: string }) {
               <p>No delivery tasks recorded.</p>
             ) : (
               <ul className="record-list">
-                {event.outbox.map((entry) => (
-                  <li key={entry.id}>
-                    <strong>{outboxLabels[entry.kind]}</strong>
-                    <p>
-                      {entry.completedAt
-                        ? "Completed"
-                        : entry.failedAt
-                          ? "Failed"
-                          : "Pending"}
-                    </p>
-                    <p>
-                      {entry.attempts}{" "}
-                      {entry.attempts === 1 ? "attempt" : "attempts"}
-                    </p>
-                    {entry.completedAt ? (
+                {event.outbox.map((entry) => {
+                  const latestAttempt = event.attempts.find(
+                    (attempt) => attempt.outboxEventId === entry.id,
+                  );
+                  return (
+                    <li key={entry.id}>
+                      <strong>{outboxLabels[entry.kind]}</strong>
                       <p>
-                        Completed at <EventTime value={entry.completedAt} />
+                        {entry.completedAt
+                          ? entry.kind === "ACK"
+                            ? "Acknowledgment confirmed"
+                            : "Processed"
+                          : entry.failedAt
+                            ? entry.kind === "ACK"
+                              ? "Delivery failed"
+                              : "Processing failed"
+                            : latestAttempt?.status === "STARTED"
+                              ? "In progress"
+                              : latestAttempt?.status === "RETRY"
+                                ? "Retry scheduled"
+                                : "Queued"}
                       </p>
-                    ) : entry.failedAt ? (
                       <p>
-                        Failed at <EventTime value={entry.failedAt} />
+                        {entry.attempts}{" "}
+                        {entry.attempts === 1 ? "attempt" : "attempts"}
                       </p>
-                    ) : (
-                      <p>
-                        Available from <EventTime value={entry.availableAt} />
-                      </p>
-                    )}
-                  </li>
-                ))}
+                      {entry.completedAt ? (
+                        <p>
+                          Completed at <EventTime value={entry.completedAt} />
+                        </p>
+                      ) : entry.failedAt ? (
+                        <p>
+                          Failed at <EventTime value={entry.failedAt} />
+                        </p>
+                      ) : (
+                        <p>
+                          Available from <EventTime value={entry.availableAt} />
+                        </p>
+                      )}
+                    </li>
+                  );
+                })}
               </ul>
             )}
           </section>
@@ -151,26 +182,40 @@ export function EventDetail({ id }: { id: string }) {
               <p>No attempts recorded.</p>
             ) : (
               <ul className="record-list">
-                {event.attempts.map((attempt) => {
-                  const kind = outboxById.get(attempt.outboxEventId);
-                  return (
-                    <li key={attempt.id}>
-                      <strong>
-                        {kind ? outboxLabels[kind] : "Delivery task"} · Attempt{" "}
-                        {attempt.number}
-                      </strong>
-                      <p>{attemptLabels[attempt.status] ?? "Unknown"}</p>
-                      {attempt.code && <p>Result code {attempt.code}</p>}
-                      <p>
-                        <EventTime value={attempt.createdAt} />
-                      </p>
-                    </li>
-                  );
-                })}
+                {event.attempts
+                  .slice((page - 1) * limit, page * limit)
+                  .map((attempt) => {
+                    const kind = outboxById.get(attempt.outboxEventId);
+                    return (
+                      <li key={attempt.id}>
+                        <strong>
+                          {kind ? outboxLabels[kind] : "Delivery task"} ·
+                          Attempt {attempt.number}
+                        </strong>
+                        <p>{attemptLabels[attempt.status] ?? "Unknown"}</p>
+                        {attempt.code && <p>Result code {attempt.code}</p>}
+                        <p>
+                          <EventTime value={attempt.createdAt} />
+                        </p>
+                      </li>
+                    );
+                  })}
               </ul>
             )}
             {event.attemptHistoryTruncated && (
               <p>Showing the 20 most recent attempts.</p>
+            )}
+            {total > limit && (
+              <Pagination
+                data={{ page, limit, total }}
+                label="Attempt history pages"
+                onPage={(nextPage) =>
+                  router.push(
+                    integrationUrl("events", returnFilters, id, nextPage),
+                    { scroll: false },
+                  )
+                }
+              />
             )}
           </section>
         </>
