@@ -49,6 +49,7 @@ jobs:
           npm run verify:phase-one
           npm run verify:phase-two
           npm run verify:phase-three
+          npm run verify:gate-a
       - name: Verify partner integration and recovery
         shell: bash
         run: |

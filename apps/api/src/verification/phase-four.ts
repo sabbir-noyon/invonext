@@ -22,29 +22,66 @@ const execute = promisify(execFile);
 const root = fileURLToPath(new URL("../../../../", import.meta.url));
 const base = "http://127.0.0.1:3321/api/v1";
 const origin = "http://127.0.0.1:3320";
+const project =
+  process.env.GITHUB_ACTIONS === "true"
+    ? "invonext-p02"
+    : "invonext-p02-gate-a";
+const context =
+  process.platform === "win32" ? ["--context", "desktop-linux"] : [];
+const compose = [
+  ...context,
+  "compose",
+  "--project-name",
+  project,
+  "--file",
+  "compose.yaml",
+  "--env-file",
+  ".env",
+];
+
+async function assertVerificationVolumes() {
+  for (const [service, expected] of [
+    ["postgres", "127.0.0.1:55432"],
+    ["redis", "127.0.0.1:56379"],
+  ] as const) {
+    const options = { cwd: root, windowsHide: true, timeout: 10_000 };
+    const { stdout: id } = await execute(
+      "docker",
+      [...compose, "ps", "-q", service],
+      options,
+    );
+    assert.match(id.trim(), /^[a-f0-9]{12,64}$/);
+    const { stdout: mounts } = await execute(
+      "docker",
+      [
+        ...context,
+        "inspect",
+        "--format",
+        "{{range .Mounts}}{{println .Name}}{{end}}",
+        id.trim(),
+      ],
+      options,
+    );
+    assert.equal(mounts.trim(), `${project}_${service}-data`);
+    const { stdout: binding } = await execute(
+      "docker",
+      [...compose, "port", service, service === "postgres" ? "5432" : "6379"],
+      options,
+    );
+    assert.equal(binding.trim(), expected);
+  }
+}
 
 async function redisControl(action: "stop" | "start") {
-  const context =
-    process.platform === "win32" ? ["--context", "desktop-linux"] : [];
   const operation =
     action === "stop"
       ? ["stop", "--timeout", "45", "redis"]
       : ["up", "-d", "--wait", "--wait-timeout", "90", "redis"];
-  await execute(
-    "docker",
-    [
-      ...context,
-      "compose",
-      "--project-name",
-      "invonext-p02",
-      "--file",
-      "compose.yaml",
-      "--env-file",
-      ".env",
-      ...operation,
-    ],
-    { cwd: root, windowsHide: true, timeout: 100_000 },
-  );
+  await execute("docker", [...compose, ...operation], {
+    cwd: root,
+    windowsHide: true,
+    timeout: 100_000,
+  });
 }
 
 async function request(
@@ -187,6 +224,7 @@ test(
     assert.equal(queue.hostname, "127.0.0.1");
     assert.equal(queue.port, "56379");
     assert.equal(readQueueConfig().prefix, "invonext-p02");
+    await assertVerificationVolumes();
     const db = new Database(readLocalMigrationUrl());
     try {
       const slug = "integration-" + randomUUID();
