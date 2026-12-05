@@ -103,3 +103,20 @@ Use **Sales orders** to create a draft with one fulfillment warehouse, then rese
 ## Partner integrations
 
 The local partner simulator sends signed external orders and receives authenticated acknowledgements through real HTTP. Use **Integrations** to follow a durable inbound receipt, its linked sales order, and delivery attempts. See the [partner protocol and local setup](docs/architecture/0005-partner-integration.md).
+
+## Operations and administration
+
+The operations overview and reports show current stock position, purchasing and sales status, and warehouse-scoped physical movement activity. The inventory workspace supports audited manual adjustments for authorized roles. Owners and admins can review organization members and redacted audit records. See [workspace boundaries and architecture diagrams](docs/architecture/0006-operations-and-access.md).
+
+For local worker and recovery verification, use a separate disposable Compose project with its own PostgreSQL and Redis volumes. Stop any other service already using the approved loopback ports before starting it. The preserved local project and its volumes should be left intact.
+
+```powershell
+docker compose -p invonext-p02-gate-a up -d --wait postgres redis
+npm.cmd run db:migrate
+# Build and start the API with a fresh local INTEGRATION_KEY.
+npm.cmd run verify:gate-a
+npm.cmd run verify:phase-four
+docker compose -p invonext-p02-gate-a stop --timeout 45
+```
+
+The verification commands provision isolated fictional accounts and business data. Run the Phase 4 suite without another worker or simulator. Its local guard checks the Compose project, named volumes and port bindings before starting child processes. When set to 1, `P02_SAVE_BROWSER_FIXTURE` writes one local verification login under the ignored npm cache. Keep this file local and remove it after using it. Keep private credentials and any business records out of Git.
