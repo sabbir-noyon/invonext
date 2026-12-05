@@ -35,10 +35,14 @@ import {
   type SessionPrincipal,
 } from "../auth/index.js";
 import { assertExpectedOrganization } from "../phase-two.js";
+import { AdjustmentService } from "./adjustment.service.js";
 import {
+  adjustmentInput,
   idempotencyKey,
   idempotencyKeyPattern,
   inventoryId,
+  maxAdjustmentQuantity,
+  maxAdjustmentReasonLength,
   maxLimit,
   maxPage,
   maxReceiptLines,
@@ -58,6 +62,28 @@ const receiptQuantity = {
   type: "integer",
   minimum: 1,
   maximum: maxReceiptQuantity,
+};
+const adjustmentQuantity = {
+  type: "integer",
+  minimum: -maxAdjustmentQuantity,
+  maximum: maxAdjustmentQuantity,
+  description: "Signed whole units. Zero is excluded.",
+};
+const adjustmentReason = {
+  type: "string",
+  minLength: 1,
+  maxLength: maxAdjustmentReasonLength,
+};
+const adjustmentFields = {
+  warehouseId: uuid,
+  skuId: uuid,
+  quantity: adjustmentQuantity,
+  reason: adjustmentReason,
+};
+const adjustmentResponse = {
+  type: "object",
+  required: ["id", ...Object.keys(adjustmentFields), "createdAt"],
+  properties: { id: uuid, ...adjustmentFields, createdAt: timestamp },
 };
 
 const receiptLineInputSchema = {
@@ -135,12 +161,15 @@ const movementSchema = {
     "createdAt",
     "receiptLine",
     "fulfillmentReservation",
+    "adjustment",
+    "delta",
   ],
   properties: {
     ...stockFields,
     id: uuid,
-    type: { type: "string", enum: ["RECEIPT", "FULFILLMENT"] },
+    type: { type: "string", enum: ["RECEIPT", "FULFILLMENT", "ADJUSTMENT"] },
     quantity: receiptQuantity,
+    delta: adjustmentQuantity,
     createdAt: timestamp,
     receiptLine: {
       type: "object",
@@ -153,6 +182,16 @@ const movementSchema = {
       nullable: true,
       required: ["id", "salesOrderId"],
       properties: { id: uuid, salesOrderId: uuid },
+    },
+    adjustment: {
+      type: "object",
+      nullable: true,
+      required: ["id", "quantity", "reason"],
+      properties: {
+        id: uuid,
+        quantity: adjustmentQuantity,
+        reason: adjustmentReason,
+      },
     },
   },
 };
@@ -312,7 +351,10 @@ export class ReceiptsController {
 @Controller("stock")
 @UseGuards(SessionGuard)
 export class StockController {
-  constructor(private readonly inventory: InventoryService) {}
+  constructor(
+    private readonly inventory: InventoryService,
+    private readonly adjustments: AdjustmentService,
+  ) {}
 
   @Get("balances")
   @Header("Cache-Control", "no-store")
@@ -328,5 +370,64 @@ export class StockController {
   @listResponse(movementSchema)
   movements(@Principal() principal: SessionPrincipal, @Query() query: unknown) {
     return this.inventory.listMovements(principal, stockOptions(query));
+  }
+
+  @Post("adjustments")
+  @HttpCode(HttpStatus.CREATED)
+  @Header("Cache-Control", "no-store")
+  @ApiHeader({
+    name: "Idempotency-Key",
+    description: "Reuse the same key for an identical adjustment.",
+    required: true,
+    schema: { type: "string", pattern: idempotencyKeyPattern.source },
+  })
+  @ApiHeader({
+    name: "X-InvoNext-Organization",
+    description: "The selected organization UUID must match the session.",
+    required: true,
+    schema: uuid,
+  })
+  @ApiBody({
+    schema: {
+      type: "object",
+      additionalProperties: false,
+      required: Object.keys(adjustmentFields),
+      properties: adjustmentFields,
+    },
+  })
+  @ApiCreatedResponse({
+    description: "The adjustment was recorded.",
+    schema: adjustmentResponse,
+  })
+  @ApiOkResponse({
+    description: "The existing adjustment was returned.",
+    schema: adjustmentResponse,
+  })
+  @ApiBadRequestResponse({
+    description: "Invalid adjustment input or idempotency key.",
+  })
+  @ApiForbiddenResponse({
+    description: "The membership or request origin does not allow adjustments.",
+  })
+  @ApiNotFoundResponse({ description: "The warehouse or SKU was not found." })
+  @ApiConflictResponse({
+    description:
+      "The key, references, or available quantity prevent this adjustment.",
+  })
+  async adjust(
+    @Principal() principal: SessionPrincipal,
+    @Headers("x-invonext-organization") expectedOrganization: unknown,
+    @Headers("idempotency-key") key: unknown,
+    @Body() body: unknown,
+    @Res({ passthrough: true }) response: ServerResponse,
+  ) {
+    assertExpectedOrganization(principal, expectedOrganization);
+    const { adjustment, replayed } = await this.adjustments.post(
+      principal,
+      idempotencyKey(key),
+      adjustmentInput(body),
+    );
+    response.statusCode = replayed ? HttpStatus.OK : HttpStatus.CREATED;
+    return adjustment;
   }
 }

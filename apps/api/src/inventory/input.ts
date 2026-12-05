@@ -3,6 +3,8 @@ import { resourceId } from "../business/input.js";
 
 export const maxReceiptLines = 50;
 export const maxReceiptQuantity = 1_000_000_000;
+export const maxAdjustmentQuantity = 1_000_000_000;
+export const maxAdjustmentReasonLength = 500;
 export const maxPage = 10_000;
 export const maxLimit = 100;
 export const maxSearchLength = 100;
@@ -11,6 +13,13 @@ export const idempotencyKeyPattern = /^[A-Za-z0-9._-]{8,100}$/;
 export type ReceiptLineInput = {
   purchaseOrderLineId: string;
   quantity: number;
+};
+
+export type AdjustmentInput = {
+  warehouseId: string;
+  skuId: string;
+  quantity: number;
+  reason: string;
 };
 
 export type PageOptions = { page: number; limit: number };
@@ -77,6 +86,39 @@ export function receiptLines(body: unknown): ReceiptLineInput[] {
     }
     return { purchaseOrderLineId: lineId, quantity };
   });
+}
+
+export function adjustmentInput(body: unknown): AdjustmentInput {
+  const { warehouseId, skuId, quantity, reason } = fields(body, [
+    "warehouseId",
+    "skuId",
+    "quantity",
+    "reason",
+  ]);
+  if (
+    typeof quantity !== "number" ||
+    !Number.isSafeInteger(quantity) ||
+    quantity === 0 ||
+    Math.abs(quantity) > maxAdjustmentQuantity
+  ) {
+    throw new BadRequestException(
+      "The signed adjustment quantity is out of range.",
+    );
+  }
+  const description = typeof reason === "string" ? reason.trim() : "";
+  if (
+    !description ||
+    description.length > maxAdjustmentReasonLength ||
+    /[\p{Cc}\p{Cs}]/u.test(description)
+  ) {
+    throw new BadRequestException("Provide a short adjustment reason.");
+  }
+  return {
+    warehouseId: inventoryId(warehouseId),
+    skuId: inventoryId(skuId),
+    quantity,
+    reason: description,
+  };
 }
 
 function parseBound(value: unknown, fallback: number, max: number): number {

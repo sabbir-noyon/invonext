@@ -53,6 +53,7 @@ const movementSelect = {
   createdAt: true,
   receiptLine: { select: { receiptId: true, purchaseOrderId: true } },
   fulfillmentReservation: { select: { id: true, salesOrderId: true } },
+  adjustment: { select: { id: true, quantity: true, reason: true } },
 } as const;
 
 type Transaction = Prisma.TransactionClient;
@@ -356,6 +357,21 @@ export class InventoryService {
       ],
       { isolationLevel: "RepeatableRead" },
     );
-    return { items, page: options.page, limit: options.limit, total };
+    return {
+      items: items.map((item) => {
+        if (item.type === "ADJUSTMENT" && !item.adjustment) {
+          throw new Error("The stock adjustment movement has no source.");
+        }
+        return {
+          ...item,
+          delta:
+            item.adjustment?.quantity ??
+            (item.type === "FULFILLMENT" ? -item.quantity : item.quantity),
+        };
+      }),
+      page: options.page,
+      limit: options.limit,
+      total,
+    };
   }
 }
