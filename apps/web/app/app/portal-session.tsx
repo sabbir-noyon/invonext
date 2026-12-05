@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
+import { useRouter } from "next/navigation";
 import {
   createContext,
   useCallback,
@@ -17,10 +17,10 @@ import {
   messageFor,
   openSessionChannel,
   requestJson,
-  roleLabels,
   signOut,
   type Session,
 } from "../portal-api";
+import { PortalShell } from "./portal-shell";
 
 type WorkspaceContext = {
   session: Session;
@@ -34,18 +34,6 @@ type SessionState =
   | { status: "error"; error: string }
   | { status: "ready"; session: Session };
 
-const links = [
-  ["/app", "Workspace"],
-  ["/app/products", "Products"],
-  ["/app/skus", "SKUs"],
-  ["/app/warehouses", "Warehouses"],
-  ["/app/suppliers", "Suppliers"],
-  ["/app/purchase-orders", "Purchase orders"],
-  ["/app/sales-orders", "Sales orders"],
-  ["/app/stock", "Stock"],
-  ["/app/integrations", "Integrations"],
-] as const;
-
 export function useWorkspace() {
   const context = useContext(workspaceContext);
   if (!context) throw new Error("Workspace session context is missing.");
@@ -54,7 +42,6 @@ export function useWorkspace() {
 
 export function PortalSession({ children }: { children: ReactNode }) {
   const router = useRouter();
-  const path = usePathname();
   const [state, setState] = useState<SessionState>({ status: "loading" });
   const [attempt, setAttempt] = useState(0);
   const [pending, setPending] = useState(false);
@@ -182,17 +169,10 @@ export function PortalSession({ children }: { children: ReactNode }) {
 
   const { session } = state;
   return (
-    <main className="workspace">
-      <header>
-        <p>
-          <Link href="/">InvoNext</Link>
-        </p>
-        <p>
-          <strong>{session.organization.name}</strong>
-          {" · "}
-          {session.user.name} · {roleLabels[session.role]}
-        </p>
-        <div className="portal-actions">
+    <PortalShell
+      session={session}
+      accountActions={
+        <>
           {session.organizations.length > 1 && (
             <form
               className="portal-actions"
@@ -226,24 +206,10 @@ export function PortalSession({ children }: { children: ReactNode }) {
           >
             Sign out
           </button>
-        </div>
-        <div role="alert">{problem}</div>
-        <nav className="workspace-nav" aria-label="Workspace">
-          {links.map(([url, label]) => (
-            <Link
-              key={url}
-              href={url}
-              aria-current={
-                path === url || (url !== "/app" && path.startsWith(`${url}/`))
-                  ? "page"
-                  : undefined
-              }
-            >
-              {label}
-            </Link>
-          ))}
-        </nav>
-      </header>
+        </>
+      }
+    >
+      <div role="alert">{problem}</div>
       {pending ? (
         <p role="status">Updating your session…</p>
       ) : (
@@ -254,6 +220,6 @@ export function PortalSession({ children }: { children: ReactNode }) {
           {children}
         </workspaceContext.Provider>
       )}
-    </main>
+    </PortalShell>
   );
 }
