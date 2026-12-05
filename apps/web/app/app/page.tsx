@@ -1,3 +1,5 @@
+import { OperationsReport } from "./operations-report";
+
 export default function WorkspacePage() {
-  return <h1>Workspace</h1>;
+  return <OperationsReport overview />;
 }
