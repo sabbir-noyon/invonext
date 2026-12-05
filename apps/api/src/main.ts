@@ -8,6 +8,7 @@ import {
 } from "@nestjs/platform-express";
 import { DocumentBuilder, SwaggerModule } from "@nestjs/swagger";
 import { AuthModule } from "./auth/index.js";
+import { AdminModule } from "./admin/index.js";
 import { BusinessModule } from "./business/index.js";
 import {
   apiHost,
@@ -28,6 +29,7 @@ import { WebhookController } from "./integrations/webhook.js";
 import { IntegrationVisibilityController } from "./integrations/visibility.js";
 import { InventoryModule } from "./inventory/index.js";
 import { MutationOriginGuard } from "./mutation-origin.guard.js";
+import { OperationsController } from "./operations.controller.js";
 import { PurchaseModule } from "./purchasing/index.js";
 import { SalesModule } from "./sales/index.js";
 
@@ -39,6 +41,7 @@ class ApiModule {
       imports: [
         DatabaseModule.configure(config.databaseUrl),
         AuthModule,
+        AdminModule,
         BusinessModule,
         PurchaseModule,
         InventoryModule,
@@ -48,6 +51,7 @@ class ApiModule {
         HealthController,
         WebhookController,
         IntegrationVisibilityController,
+        OperationsController,
       ],
       providers: [HealthService, { provide: apiConfig, useValue: config }],
     };
