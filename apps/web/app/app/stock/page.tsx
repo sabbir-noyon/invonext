@@ -11,6 +11,9 @@ import {
   type Reference,
 } from "../reference-picker";
 import { usePortalQuery, type Paginated } from "../use-portal-query";
+import { AdjustmentForm } from "./adjustment-form";
+import styles from "../operations.module.css";
+import stockStyles from "./stock.module.css";
 
 type StockReference = {
   warehouseId: string;
@@ -29,6 +32,7 @@ type Balance = StockReference & {
 type Movement = StockReference & {
   id: string;
   quantity: number;
+  delta: number;
   createdAt: string;
 } & (
     | {
@@ -38,6 +42,10 @@ type Movement = StockReference & {
     | {
         type: "FULFILLMENT";
         fulfillmentReservation: { id: string; salesOrderId: string };
+      }
+    | {
+        type: "ADJUSTMENT";
+        adjustment: { id: string; quantity: number; reason: string };
       }
   );
 
@@ -52,6 +60,9 @@ const views = { balances: "Balances", movements: "Movement history" } as const;
 type View = keyof typeof views;
 
 export default function StockPage() {
+  const { session } = useWorkspace();
+  const [showAdjustment, setShowAdjustment] = useState(false);
+  const [notice, setNotice] = useState("");
   const [view, setView] = useState<View>("balances");
   const [warehouse, setWarehouse] = useState<Reference | null>(null);
   const [sku, setSku] = useState<Reference | null>(null);
@@ -73,6 +84,25 @@ export default function StockPage() {
   return (
     <>
       <h1>Stock</h1>
+      {["OWNER", "ADMIN", "INVENTORY_MANAGER"].includes(session.role) && (
+        <button
+          type="button"
+          aria-expanded={showAdjustment}
+          onClick={() => setShowAdjustment(!showAdjustment)}
+        >
+          {showAdjustment ? "Hide adjustment form" : "Adjust stock"}
+        </button>
+      )}
+      <p role="status">{notice}</p>
+      {showAdjustment && (
+        <AdjustmentForm
+          onRecorded={() => {
+            setNotice("Stock adjustment recorded.");
+            setShowAdjustment(false);
+            setRevision((previous) => previous + 1);
+          }}
+        />
+      )}
       <div className="portal-actions" aria-label="Stock views">
         {Object.entries(views).map(([value, label]) => (
           <button
@@ -143,6 +173,8 @@ function StockResults({
   const { data, error, loading, reload } = usePortalQuery<
     Paginated<Balance | Movement>
   >(`/stock/${view}?${params}`, expire);
+  const balances =
+    data?.items.filter((entry): entry is Balance => "onHand" in entry) ?? [];
 
   return (
     <section aria-labelledby="stock-results">
@@ -161,89 +193,136 @@ function StockResults({
           {data.items.length === 0 ? (
             <p>No matching stock records.</p>
           ) : (
-            <ul className="record-list" aria-label={views[view]}>
-              {data.items.map((entry) =>
-                "onHand" in entry ? (
-                  <li key={`${entry.warehouseId}:${entry.skuId}`}>
-                    <StockContext entry={entry} />
-                    <dl className="detail-facts">
-                      <div>
-                        <dt>On hand</dt>
-                        <dd>{entry.onHand}</dd>
-                      </div>
-                      <div>
-                        <dt>Reserved</dt>
-                        <dd>{entry.reserved}</dd>
-                      </div>
-                      <div>
-                        <dt>Available</dt>
-                        <dd>{entry.available}</dd>
-                      </div>
-                      <div>
-                        <dt>Updated</dt>
-                        <dd>
-                          <time dateTime={entry.updatedAt}>
-                            {displayDate(entry.updatedAt)}
-                          </time>
-                        </dd>
-                      </div>
-                    </dl>
-                  </li>
-                ) : (
-                  <li key={entry.id}>
-                    <StockContext entry={entry} />
-                    <dl className="detail-facts">
-                      <div>
-                        <dt>Movement</dt>
-                        <dd>
-                          {entry.type === "RECEIPT" ? "Receipt" : "Fulfillment"}
-                        </dd>
-                      </div>
-                      <div>
-                        <dt>Quantity</dt>
-                        <dd>
-                          {entry.type === "RECEIPT" ? "+" : "−"}
-                          {entry.quantity}
-                        </dd>
-                      </div>
-                      <div>
-                        <dt>Recorded</dt>
-                        <dd>
-                          <time dateTime={entry.createdAt}>
-                            {displayDate(entry.createdAt)}
-                          </time>
-                        </dd>
-                      </div>
-                      <div>
-                        <dt>
-                          {entry.type === "RECEIPT"
-                            ? "Receipt reference"
-                            : "Reservation reference"}
-                        </dt>
-                        <dd>
-                          {entry.type === "RECEIPT"
-                            ? entry.receiptLine.receiptId
-                            : entry.fulfillmentReservation.id}
-                        </dd>
-                      </div>
-                    </dl>
-                    {entry.type === "RECEIPT" ? (
-                      <Link
-                        href={`/app/purchase-orders/${encodeURIComponent(entry.receiptLine.purchaseOrderId)}`}
-                      >
-                        View purchase order
-                      </Link>
-                    ) : (
-                      <Link
-                        href={`/app/sales-orders/${encodeURIComponent(entry.fulfillmentReservation.salesOrderId)}`}
-                      >
-                        View sales order
-                      </Link>
-                    )}
-                  </li>
-                ),
+            <>
+              {view === "balances" && (
+                <div
+                  className={`${styles.scroll} ${stockStyles.desktopBalances}`}
+                  tabIndex={0}
+                  role="region"
+                  aria-label="Warehouse stock table"
+                >
+                  <table className={styles.table}>
+                    <caption className={stockStyles.caption}>
+                      Filtered warehouse stock balances
+                    </caption>
+                    <thead>
+                      <tr>
+                        <th scope="col">SKU</th>
+                        <th scope="col">Warehouse</th>
+                        <th scope="col">On hand</th>
+                        <th scope="col">Reserved</th>
+                        <th scope="col">Available</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {balances.map((e) => (
+                        <tr key={e.warehouseId + ":" + e.skuId}>
+                          <th scope="row">{referenceName(e.sku)}</th>
+                          <td>{e.warehouse.name}</td>
+                          <td>{e.onHand.toLocaleString()}</td>
+                          <td>{e.reserved.toLocaleString()}</td>
+                          <td>{e.available.toLocaleString()}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
               )}
-            </ul>
+              <ul
+                className={`record-list ${view === "balances" ? stockStyles.mobileBalances : ""}`}
+                aria-label={views[view]}
+              >
+                {data.items.map((entry) =>
+                  "onHand" in entry ? (
+                    <li key={`${entry.warehouseId}:${entry.skuId}`}>
+                      <StockContext entry={entry} />
+                      <dl className="detail-facts">
+                        <div>
+                          <dt>On hand</dt>
+                          <dd>{entry.onHand}</dd>
+                        </div>
+                        <div>
+                          <dt>Reserved</dt>
+                          <dd>{entry.reserved}</dd>
+                        </div>
+                        <div>
+                          <dt>Available</dt>
+                          <dd>{entry.available}</dd>
+                        </div>
+                        <div>
+                          <dt>Updated</dt>
+                          <dd>
+                            <time dateTime={entry.updatedAt}>
+                              {displayDate(entry.updatedAt)}
+                            </time>
+                          </dd>
+                        </div>
+                      </dl>
+                    </li>
+                  ) : (
+                    <li key={entry.id}>
+                      <StockContext entry={entry} />
+                      <dl className="detail-facts">
+                        <div>
+                          <dt>Movement</dt>
+                          <dd>
+                            {entry.type === "RECEIPT"
+                              ? "Receipt"
+                              : entry.type === "FULFILLMENT"
+                                ? "Fulfillment"
+                                : "Adjustment"}
+                          </dd>
+                        </div>
+                        <div>
+                          <dt>Quantity</dt>
+                          <dd>
+                            {entry.delta >= 0 ? "+" : "−"}
+                            {Math.abs(entry.delta)}
+                          </dd>
+                        </div>
+                        <div>
+                          <dt>Recorded</dt>
+                          <dd>
+                            <time dateTime={entry.createdAt}>
+                              {displayDate(entry.createdAt)}
+                            </time>
+                          </dd>
+                        </div>
+                        <div>
+                          <dt>
+                            {entry.type === "RECEIPT"
+                              ? "Receipt reference"
+                              : entry.type === "FULFILLMENT"
+                                ? "Reservation reference"
+                                : "Adjustment reason"}
+                          </dt>
+                          <dd>
+                            {entry.type === "RECEIPT"
+                              ? entry.receiptLine.receiptId
+                              : entry.type === "FULFILLMENT"
+                                ? entry.fulfillmentReservation.id
+                                : entry.adjustment.reason}
+                          </dd>
+                        </div>
+                      </dl>
+                      {entry.type === "RECEIPT" ? (
+                        <Link
+                          href={`/app/purchase-orders/${encodeURIComponent(entry.receiptLine.purchaseOrderId)}`}
+                        >
+                          View purchase order
+                        </Link>
+                      ) : entry.type === "FULFILLMENT" ? (
+                        <Link
+                          href={`/app/sales-orders/${encodeURIComponent(entry.fulfillmentReservation.salesOrderId)}`}
+                        >
+                          View sales order
+                        </Link>
+                      ) : null}
+                    </li>
+                  ),
+                )}
+              </ul>
+            </>
           )}
           <Pagination data={data} label="Stock result pages" onPage={onPage} />
         </>

@@ -1,0 +1,22 @@
+.desktopBalances {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 9px;
+}
+.caption {
+  padding: 10px 15px;
+  text-align: left;
+  font-size: 0.875rem;
+  color: var(--text-muted);
+}
+.mobileBalances {
+  display: none;
+}
+@media (max-width: 735px) {
+  .desktopBalances {
+    display: none;
+  }
+  .mobileBalances {
+    display: grid;
+  }
+}
