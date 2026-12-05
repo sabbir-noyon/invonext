@@ -24,6 +24,7 @@ export function SalesOrderDetail({ id }: { id: string }) {
     reload,
   } = usePortalQuery<SalesOrder>(path, expire);
   const canWrite = canChangeSalesOrders(session.role);
+  const quantities = new Intl.NumberFormat();
 
   return (
     <>
@@ -61,6 +62,13 @@ export function SalesOrderDetail({ id }: { id: string }) {
               </dd>
             </div>
           </dl>
+          {!canWrite &&
+            (order.status === "DRAFT" || order.status === "RESERVED") && (
+              <p>
+                View only. Sales order actions are available to Owners, Admins
+                and Order Operators.
+              </p>
+            )}
           {canWrite && order.status === "DRAFT" && !editing && (
             <button type="button" onClick={() => setEditing(true)}>
               Edit draft
@@ -82,7 +90,11 @@ export function SalesOrderDetail({ id }: { id: string }) {
           )}
           <section aria-labelledby="sales-order-lines">
             <h2 id="sales-order-lines">Order lines</h2>
-            <p>Available stock is unreserved stock at this warehouse.</p>
+            <p>
+              Available stock is the currently unreserved quantity at this
+              warehouse. The reservation check uses the latest stock when you
+              submit it.
+            </p>
             <ul className="record-list">
               {order.lines.map((line) => (
                 <li key={line.id}>
@@ -90,12 +102,41 @@ export function SalesOrderDetail({ id }: { id: string }) {
                   <dl className="detail-facts">
                     <div>
                       <dt>Ordered</dt>
-                      <dd>{line.orderedQuantity}</dd>
+                      <dd>{quantities.format(line.orderedQuantity)}</dd>
                     </div>
                     <div>
                       <dt>Available stock</dt>
-                      <dd>{line.availableQuantity}</dd>
+                      <dd>{quantities.format(line.availableQuantity)}</dd>
                     </div>
+                    <div>
+                      <dt>Reserved for this order</dt>
+                      <dd>
+                        {quantities.format(
+                          order.status === "RESERVED"
+                            ? line.orderedQuantity
+                            : 0,
+                        )}
+                      </dd>
+                    </div>
+                    {order.status === "DRAFT" && (
+                      <div>
+                        <dt>Current shortage</dt>
+                        <dd>
+                          {quantities.format(
+                            Math.max(
+                              0,
+                              line.orderedQuantity - line.availableQuantity,
+                            ),
+                          )}
+                        </dd>
+                      </div>
+                    )}
+                    {order.status === "FULFILLED" && (
+                      <div>
+                        <dt>Fulfilled quantity</dt>
+                        <dd>{quantities.format(line.orderedQuantity)}</dd>
+                      </div>
+                    )}
                   </dl>
                 </li>
               ))}

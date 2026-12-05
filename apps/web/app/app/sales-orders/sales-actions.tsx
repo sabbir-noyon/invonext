@@ -86,6 +86,7 @@ export function SalesActions({
             <button
               type="button"
               disabled={pending}
+              className="primary-action"
               onClick={() => void transition(confirming)}
             >
               {confirming === "fulfill"
@@ -107,6 +108,7 @@ export function SalesActions({
             <button
               type="button"
               disabled={pending}
+              className="primary-action"
               onClick={() => void transition("reserve")}
             >
               Reserve order
@@ -115,6 +117,7 @@ export function SalesActions({
             <button
               type="button"
               disabled={pending}
+              className="primary-action"
               onClick={() => setConfirming("fulfill")}
             >
               Fulfill order
