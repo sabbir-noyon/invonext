@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ApiError, messageFor, requestJson } from "../../portal-api";
 import { useWorkspace } from "../portal-session";
 import { referenceName } from "../reference-picker";
@@ -23,6 +23,10 @@ export function OrderDetail({ id }: { id: string }) {
   const [pending, setPending] = useState(false);
   const [problem, setProblem] = useState<string>();
   const [notice, setNotice] = useState<string>();
+  const heading = useRef<HTMLHeadingElement>(null);
+  useEffect(() => {
+    if (notice) heading.current?.focus();
+  }, [notice]);
   const path = `/purchase-orders/${encodeURIComponent(id)}`;
   const {
     data: order,
@@ -79,7 +83,9 @@ export function OrderDetail({ id }: { id: string }) {
       <header className="workspace-heading">
         <div>
           <Link href="/app/purchase-orders">Back to purchase orders</Link>
-          <h1>{order?.number ?? "Purchase order"}</h1>
+          <h1 ref={heading} tabIndex={-1}>
+            {order?.number ?? "Purchase order"}
+          </h1>
         </div>
         {order && (
           <OrderStatus

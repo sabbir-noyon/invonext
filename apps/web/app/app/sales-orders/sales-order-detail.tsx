@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useWorkspace } from "../portal-session";
 import { displayDate } from "../purchase-orders/order-data";
 import { OrderRecords, OrderStatus } from "../purchase-orders/order-workspace";
@@ -18,6 +18,10 @@ export function SalesOrderDetail({ id }: { id: string }) {
   const { expire, session } = useWorkspace();
   const [editing, setEditing] = useState(false);
   const [notice, setNotice] = useState<string>();
+  const heading = useRef<HTMLHeadingElement>(null);
+  useEffect(() => {
+    if (notice) heading.current?.focus();
+  }, [notice]);
   const path = `/sales-orders/${encodeURIComponent(id)}`;
   const {
     data: order,
@@ -33,7 +37,9 @@ export function SalesOrderDetail({ id }: { id: string }) {
       <header className="workspace-heading">
         <div>
           <Link href="/app/sales-orders">Back to sales orders</Link>
-          <h1>{order?.number ?? "Sales order"}</h1>
+          <h1 ref={heading} tabIndex={-1}>
+            {order?.number ?? "Sales order"}
+          </h1>
         </div>
         {order && (
           <OrderStatus

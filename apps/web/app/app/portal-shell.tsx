@@ -2,7 +2,13 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import {
+  useEffect,
+  useRef,
+  useState,
+  type KeyboardEvent,
+  type ReactNode,
+} from "react";
 import { roleLabels, type Session } from "../portal-api";
 import { AppearanceControl } from "../theme";
 
@@ -40,9 +46,19 @@ export function PortalShell({
   const content = useRef<HTMLElement>(null);
   const account = useRef<HTMLDetailsElement>(null);
   const accountTrigger = useRef<HTMLElement>(null);
+  const currentOrganization = useRef(session.organization.id);
   const integrations = ["OWNER", "ADMIN", "INVENTORY_MANAGER"].includes(
     session.role,
   );
+
+  useEffect(() => {
+    if (currentOrganization.current === session.organization.id) return;
+    currentOrganization.current = session.organization.id;
+    if (account.current?.open) {
+      account.current.open = false;
+      accountTrigger.current?.focus();
+    }
+  }, [session.organization.id]);
 
   function closeForNavigation() {
     setNavigationOpen(false);
