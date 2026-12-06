@@ -381,12 +381,16 @@ a.primary-action {
 .record-list {
   display: grid;
   gap: 0.75rem;
-  padding-inline-start: 1.25rem;
+  padding: 0;
+  list-style: none;
 }
 
 .record-list li {
-  padding: 0.5rem;
+  padding: 0.875rem 1rem;
   overflow-wrap: anywhere;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 0.5rem;
 }
 
 .record-list li p {
@@ -417,6 +421,49 @@ a.primary-action {
 
 .reference-picker {
   min-width: 0;
+  margin: 0;
+  padding: 0.5rem 0.75rem 0.75rem;
+  border: 1px solid var(--border);
+  border-radius: 0.5rem;
+  background: var(--surface);
+}
+
+.reference-picker legend {
+  padding-inline: 0.25rem;
+  color: var(--text-muted);
+  font-size: 0.875rem;
+}
+
+.reference-picker-compact {
+  position: relative;
+  flex: 1 1 11rem;
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+
+.reference-search {
+  margin-block-start: 0.25rem;
+}
+
+.reference-search summary {
+  width: fit-content;
+  color: var(--link);
+  cursor: pointer;
+  font-size: 0.875rem;
+  padding-block: 0.25rem;
+}
+
+.reference-search summary:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.reference-search[open] {
+  padding: 0.5rem;
+  border: 1px solid var(--border);
+  border-radius: 0.5rem;
+  background: var(--surface);
 }
 
 .stock-filters {
@@ -424,5 +471,222 @@ a.primary-action {
 }
 
 button[aria-pressed="true"] {
-  font-weight: bold;
+  font-weight: 650;
+  border-color: var(--primary);
+  background: var(--surface-muted);
+  color: var(--link);
+}
+
+.workspace-heading {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 0.75rem 1.25rem;
+  margin-block-end: 1rem;
+}
+
+.workspace .workspace-heading h1 {
+  margin: 0;
+  letter-spacing: -0.035em;
+}
+
+.workspace-heading p {
+  margin: 0.25rem 0 0;
+  color: var(--text-muted);
+}
+
+.workspace-panel,
+.workspace-toolbar {
+  min-width: 0;
+  padding: clamp(0.875rem, 2vw, 1.25rem);
+  border: 1px solid var(--border);
+  border-radius: 0.625rem;
+  background: var(--surface);
+}
+
+.workspace-panel > :first-child {
+  margin-block-start: 0;
+}
+
+.table-scroll {
+  max-width: 100%;
+  overflow-x: auto;
+  border: 1px solid var(--border);
+  border-radius: 0.5rem;
+}
+
+.table-scroll:focus-visible,
+.portal-account-menu summary:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.workspace-table {
+  width: 100%;
+  border-collapse: collapse;
+  background: var(--surface);
+  font-size: 0.9375rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.workspace-table caption {
+  padding: 0.625rem 0.875rem;
+  text-align: start;
+  color: var(--text-muted);
+}
+
+.workspace-table :is(th, td) {
+  padding: 0.75rem 0.875rem;
+  border-block-end: 1px solid var(--border);
+  text-align: start;
+  vertical-align: top;
+}
+
+.workspace-table thead {
+  background: var(--surface-muted);
+}
+
+.workspace-table tr:last-child td {
+  border-block-end: 0;
+}
+
+.workspace-table :is(.numeric, [data-numeric]) {
+  text-align: end;
+}
+
+.status-pill {
+  display: inline-flex;
+  align-items: center;
+  border-radius: 1rem;
+  padding: 0.15rem 0.625rem;
+  font-size: 0.875rem;
+  font-weight: 650;
+  color: var(--text);
+  background: var(--surface-muted);
+}
+
+.status-pill[data-tone="success"] {
+  color: var(--success-text);
+  background: var(--success-surface);
+}
+
+.status-pill[data-tone="warning"] {
+  color: var(--warning-text);
+  background: var(--warning-surface);
+}
+
+.status-pill[data-tone="danger"] {
+  color: var(--error-text);
+  background: var(--error-surface);
+}
+
+.workspace-pagination {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.5rem 0.75rem;
+  margin-block-start: 1rem;
+  color: var(--text-muted);
+  font-size: 0.875rem;
+}
+
+.portal-account-menu {
+  position: relative;
+  margin-inline-start: auto;
+}
+
+.portal-account-menu summary {
+  box-sizing: border-box;
+  min-height: 2.75rem;
+  padding: 0.6rem 0.875rem;
+  border: 1px solid currentColor;
+  border-radius: 0.5rem;
+  cursor: pointer;
+}
+
+.portal-account-menu summary:focus-visible {
+  outline-color: var(--header-focus);
+}
+
+.portal-account-menu > .portal-account {
+  position: absolute;
+  z-index: 4;
+  inset-block-start: calc(100% + 0.5rem);
+  inset-inline-end: 0;
+  width: min(28rem, calc(100vw - 2rem));
+  box-sizing: border-box;
+  padding: 1rem;
+  border: 1px solid var(--control-border);
+  border-radius: 0.625rem;
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: 0 12px 30px #0003;
+}
+
+.portal-account-menu .portal-account :focus-visible {
+  outline-color: var(--focus);
+}
+
+.portal-account-menu form {
+  flex-basis: 100%;
+}
+
+.portal-account-menu select {
+  max-width: 100%;
+}
+
+.signin-panel {
+  max-width: 27rem;
+  margin: clamp(1rem, 8vh, 5rem) auto 1rem;
+  width: calc(100% - 2rem);
+  box-sizing: border-box;
+  padding: clamp(1rem, 4vw, 2rem);
+}
+
+.signin-heading,
+.signin-brand {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.signin-heading {
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+
+.signin-brand {
+  font-weight: 750;
+}
+
+.signin-brand .package-mark {
+  color: var(--primary);
+}
+
+.signin-heading select {
+  padding: 0.5rem;
+  min-height: 2.75rem;
+}
+
+@media (max-width: 35rem) {
+  .portal-masthead-content .portal-identity {
+    order: 3;
+    flex-basis: 100%;
+    gap: 0;
+  }
+
+  .portal-masthead-content {
+    position: relative;
+  }
+
+  .portal-account-menu {
+    position: static;
+  }
+
+  .portal-account-menu > .portal-account {
+    inset-block-start: 100%;
+    inset-inline-end: 1rem;
+  }
 }

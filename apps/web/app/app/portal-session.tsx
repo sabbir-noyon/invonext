@@ -140,7 +140,7 @@ export function PortalSession({ children }: { children: ReactNode }) {
 
   if (state.status !== "ready") {
     return (
-      <main>
+      <main className="signin-panel workspace-panel">
         <h1>Workspace</h1>
         {state.status === "loading" && (
           <p role="status">Checking your session…</p>

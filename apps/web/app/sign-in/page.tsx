@@ -10,6 +10,7 @@ import {
   requestJson,
   type Session,
 } from "../portal-api";
+import { AppearanceControl } from "../theme";
 
 export default function SignInPage() {
   const router = useRouter();
@@ -54,8 +55,14 @@ export default function SignInPage() {
   }
 
   return (
-    <main>
-      <Link href="/">InvoNext</Link>
+    <main className="signin-panel workspace-panel">
+      <div className="signin-heading">
+        <Link href="/" className="signin-brand">
+          <span className="package-mark" aria-hidden="true" />
+          InvoNext
+        </Link>
+        <AppearanceControl />
+      </div>
       <h1>Sign in</h1>
       <form className="portal-form" method="post" onSubmit={submit}>
         <label>
@@ -79,7 +86,7 @@ export default function SignInPage() {
           />
         </label>
         <div role="alert">{problem}</div>
-        <button type="submit" disabled={pending}>
+        <button type="submit" className="primary-action" disabled={pending}>
           {pending ? "Signing in…" : "Sign in"}
         </button>
       </form>

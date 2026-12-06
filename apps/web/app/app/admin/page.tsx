@@ -37,7 +37,7 @@ export default function Administration() {
   const [tab, setTab] = useState<"members" | "audit">("members");
   return (
     <div className={styles.workspace}>
-      <header className={styles.heading}>
+      <header className="workspace-heading">
         <div>
           <h1>Administration</h1>
           <p>Organization access and operational audit history.</p>
@@ -47,7 +47,10 @@ export default function Administration() {
         <p role="alert">You do not have permission for this area.</p>
       ) : (
         <>
-          <div className="portal-actions" aria-label="Administration views">
+          <div
+            className="portal-actions workspace-toolbar"
+            aria-label="Administration views"
+          >
             <button
               type="button"
               aria-pressed={tab === "members"}
@@ -198,12 +201,12 @@ function Members() {
             <p className={styles.inset}>No members match this search.</p>
           ) : (
             <div
-              className={styles.scroll}
+              className="table-scroll"
               tabIndex={0}
               role="region"
               aria-label="Member records"
             >
-              <table className={styles.table}>
+              <table className="workspace-table">
                 <thead>
                   <tr>
                     <th scope="col">Member</th>
@@ -348,12 +351,12 @@ function AuditHistory({ expire }: { expire: () => void }) {
       {data &&
         (data.items.length ? (
           <div
-            className={styles.scroll}
+            className="table-scroll"
             tabIndex={0}
             role="region"
             aria-label="Audit records"
           >
-            <table className={styles.table}>
+            <table className="workspace-table">
               <thead>
                 <tr>
                   <th scope="col">Action</th>

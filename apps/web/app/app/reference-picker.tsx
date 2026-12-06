@@ -27,6 +27,7 @@ export function ReferencePicker({
   onChange,
   required = false,
   includeArchived = false,
+  compact = false,
   disabled,
 }: {
   resource: Extract<Resource, "suppliers" | "warehouses" | "skus">;
@@ -35,6 +36,7 @@ export function ReferencePicker({
   onChange: (value: Reference | null) => void;
   required?: boolean;
   includeArchived?: boolean;
+  compact?: boolean;
   disabled?: boolean;
 }) {
   const { expire } = useWorkspace();
@@ -66,24 +68,34 @@ export function ReferencePicker({
     }
   }
 
+  const lookup = (
+    <div className="portal-actions">
+      <label>
+        {label} search
+        <input
+          type="search"
+          value={search}
+          maxLength={100}
+          onChange={(event) => setSearch(event.target.value)}
+          onKeyDown={searchOnEnter}
+        />
+      </label>
+      <button type="button" onClick={applySearch}>
+        Search {resource}
+      </button>
+    </div>
+  );
   return (
-    <fieldset disabled={disabled} className="reference-picker">
-      <legend>{label} options</legend>
-      <div className="portal-actions">
-        <label>
-          {label} search
-          <input
-            type="search"
-            value={search}
-            maxLength={100}
-            onChange={(event) => setSearch(event.target.value)}
-            onKeyDown={searchOnEnter}
-          />
-        </label>
-        <button type="button" onClick={applySearch}>
-          Search {resource}
-        </button>
-      </div>
+    <fieldset
+      disabled={disabled}
+      className={
+        compact
+          ? "reference-picker reference-picker-compact"
+          : "reference-picker"
+      }
+    >
+      {!compact && <legend>{label} options</legend>}
+      {!compact && lookup}
       <label>
         {label}
         <select
@@ -104,6 +116,12 @@ export function ReferencePicker({
           ))}
         </select>
       </label>
+      {compact && (
+        <details className="reference-search">
+          <summary>Find {resource}</summary>
+          {lookup}
+        </details>
+      )}
       {loading && <p role="status">Loading {resource}…</p>}
       {error && (
         <>

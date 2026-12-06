@@ -131,7 +131,7 @@ export function CatalogPage({ resource }: { resource: Resource }) {
 
   return (
     <>
-      <header>
+      <header className="workspace-heading">
         <h1>{config.title}</h1>
         {canEdit && (
           <button
@@ -149,7 +149,7 @@ export function CatalogPage({ resource }: { resource: Resource }) {
       </header>
       <form
         ref={filtersForm}
-        className="portal-actions"
+        className="portal-actions workspace-toolbar"
         aria-label="Collection filters"
         onSubmit={applyFilters}
       >
@@ -175,7 +175,7 @@ export function CatalogPage({ resource }: { resource: Resource }) {
 
       <div role="status">{notice}</div>
       {editor && (
-        <section aria-labelledby="record-heading">
+        <section className="workspace-panel" aria-labelledby="record-heading">
           <h2 id="record-heading" ref={editorHeading} tabIndex={-1}>
             {editor.mode === "archive"
               ? `Archive ${editor.item.name}`
@@ -282,7 +282,7 @@ export function CatalogPage({ resource }: { resource: Resource }) {
         </section>
       )}
 
-      <section aria-labelledby="results-heading">
+      <section className="workspace-panel" aria-labelledby="results-heading">
         <h2 id="results-heading">Results</h2>
         {loading && <p role="status">Loading {resource}…</p>}
         {error && (

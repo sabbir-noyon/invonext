@@ -10,7 +10,7 @@ export function Pagination({
   onPage: (page: number) => void;
 }) {
   return (
-    <nav className="portal-actions" aria-label={label}>
+    <nav className="workspace-pagination" aria-label={label}>
       <button
         type="button"
         disabled={data.page <= 1}

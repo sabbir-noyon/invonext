@@ -38,6 +38,8 @@ export function PortalShell({
   const navigationTrigger = useRef<HTMLButtonElement>(null);
   const catalogTrigger = useRef<HTMLButtonElement>(null);
   const content = useRef<HTMLElement>(null);
+  const account = useRef<HTMLDetailsElement>(null);
+  const accountTrigger = useRef<HTMLElement>(null);
   const integrations = ["OWNER", "ADMIN", "INVENTORY_MANAGER"].includes(
     session.role,
   );
@@ -45,6 +47,7 @@ export function PortalShell({
   function closeForNavigation() {
     setNavigationOpen(false);
     setCatalogOpen(false);
+    if (account.current) account.current.open = false;
     content.current?.focus({ preventScroll: true });
   }
 
@@ -95,10 +98,29 @@ export function PortalShell({
               {session.user.name} · {roleLabels[session.role]}
             </span>
           </div>
-          <div className="portal-actions portal-account">
-            <AppearanceControl />
-            {accountActions}
-          </div>
+          <details
+            className="portal-account-menu"
+            ref={account}
+            onKeyDown={(event) => {
+              if (event.key !== "Escape" || !account.current?.open) return;
+              event.preventDefault();
+              account.current.open = false;
+              accountTrigger.current?.focus();
+            }}
+            onBlur={(event) => {
+              if (
+                event.relatedTarget &&
+                !event.currentTarget.contains(event.relatedTarget)
+              )
+                event.currentTarget.open = false;
+            }}
+          >
+            <summary ref={accountTrigger}>Account</summary>
+            <div className="portal-actions portal-account">
+              <AppearanceControl />
+              {accountActions}
+            </div>
+          </details>
         </div>
       </header>
       <div className="portal-module-band" onKeyDown={closeOnEscape}>
