@@ -4,6 +4,8 @@ import { useRef, useState, type FormEvent } from "react";
 import { ApiError, messageFor, requestJson } from "../../portal-api";
 import { useWorkspace } from "../portal-session";
 import { ReferencePicker, type Reference } from "../reference-picker";
+import styles from "../operations.module.css";
+import stockStyles from "./stock.module.css";
 
 type Adjustment = {
   warehouseId: string;
@@ -19,7 +21,9 @@ export function AdjustmentForm({ onRecorded }: { onRecorded: () => void }) {
   const [command, setCommand] = useState<Adjustment>();
   const [pending, setPending] = useState(false);
   const [problem, setProblem] = useState<string>();
+  const [isConflict, setIsConflict] = useState(false);
   const dialog = useRef<HTMLDialogElement>(null);
+  const reviewButton = useRef<HTMLButtonElement>(null);
   const keys = useRef(new Map<string, string>());
   const form = useRef<HTMLFormElement>(null);
 
@@ -42,6 +46,7 @@ export function AdjustmentForm({ onRecorded }: { onRecorded: () => void }) {
       return;
     }
     setProblem(undefined);
+    setIsConflict(false);
     setCommand({ warehouseId: warehouse.id, skuId: sku.id, quantity, reason });
     dialog.current?.showModal();
   }
@@ -50,6 +55,7 @@ export function AdjustmentForm({ onRecorded }: { onRecorded: () => void }) {
     if (!command || pending) return;
     setPending(true);
     setProblem(undefined);
+    setIsConflict(false);
     try {
       const digest = await crypto.subtle.digest(
         "SHA-256",
@@ -95,25 +101,35 @@ export function AdjustmentForm({ onRecorded }: { onRecorded: () => void }) {
       if (error instanceof ApiError && error.status === 401) {
         dialog.current?.close();
         expire();
-      } else
+      } else {
+        setIsConflict(error instanceof ApiError && error.status === 409);
         setProblem(
           error instanceof ApiError
             ? messageFor(error)
             : "The result could not be confirmed. Retry the same adjustment to check its outcome.",
         );
+      }
     } finally {
       setPending(false);
     }
   }
   return (
-    <section aria-labelledby="adjust-stock">
+    <section
+      className={`${styles.panel} ${stockStyles.adjustmentPanel}`}
+      aria-labelledby="adjust-stock"
+    >
       <h2 id="adjust-stock">Adjust stock</h2>
-      <form className="portal-form" ref={form} onSubmit={prepare}>
+      <form
+        className={`portal-form ${stockStyles.adjustmentForm}`}
+        ref={form}
+        onSubmit={prepare}
+      >
         <ReferencePicker
           resource="warehouses"
           label="Adjustment warehouse"
           value={warehouse}
           onChange={setWarehouse}
+          compact
           required
         />
         <ReferencePicker
@@ -121,6 +137,7 @@ export function AdjustmentForm({ onRecorded }: { onRecorded: () => void }) {
           label="Adjustment SKU"
           value={sku}
           onChange={setSku}
+          compact
           required
         />
         <label>
@@ -142,16 +159,24 @@ export function AdjustmentForm({ onRecorded }: { onRecorded: () => void }) {
           Reason
           <textarea name="reason" maxLength={500} required />
         </label>
-        <button type="submit">Review adjustment</button>
+        <button type="submit" ref={reviewButton} className="primary-action">
+          Review adjustment
+        </button>
         {problem && !command && <p role="alert">{problem}</p>}
       </form>
       <dialog
         ref={dialog}
+        className={stockStyles.dialog}
         aria-labelledby="confirm-adjustment"
+        aria-describedby="confirm-adjustment-description"
         onCancel={(e) => {
           if (pending) e.preventDefault();
         }}
-        onClose={() => setCommand(undefined)}
+        onClose={() => {
+          setCommand(undefined);
+          setProblem(undefined);
+          reviewButton.current?.focus();
+        }}
       >
         <h2 id="confirm-adjustment">Confirm stock adjustment</h2>
         {command && (
@@ -161,9 +186,21 @@ export function AdjustmentForm({ onRecorded }: { onRecorded: () => void }) {
             {warehouse?.name}.
           </p>
         )}
-        <p>The movement and reason will be recorded in the inventory ledger.</p>
-        {problem && <p role="alert">{problem}</p>}
-        <div className="portal-actions">
+        <p id="confirm-adjustment-description">
+          The movement and reason will be recorded in the inventory ledger.
+        </p>
+        {problem && (
+          <div className={stockStyles.dialogFeedback} role="alert">
+            <p>{problem}</p>
+            {isConflict && (
+              <p>
+                Review the current balance and movement history before recording
+                another adjustment.
+              </p>
+            )}
+          </div>
+        )}
+        <div className={`portal-actions ${stockStyles.dialogActions}`}>
           <button
             type="button"
             disabled={pending}
@@ -174,6 +211,7 @@ export function AdjustmentForm({ onRecorded }: { onRecorded: () => void }) {
           </button>
           <button
             type="button"
+            className="primary-action"
             disabled={pending}
             onClick={() => void confirm()}
           >

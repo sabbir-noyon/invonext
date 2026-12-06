@@ -5,6 +5,7 @@ import { useState, type FormEvent } from "react";
 import { useWorkspace } from "./portal-session";
 import { Pagination } from "./pagination";
 import { ReferencePicker, type Reference } from "./reference-picker";
+import { FilterBar } from "./filter-bar";
 import { usePortalQuery, type Paginated } from "./use-portal-query";
 import styles from "./operations.module.css";
 
@@ -75,16 +76,21 @@ function Activity({ activity }: { activity: Report["activity"] }) {
         <span>Received</span>
         <span>Dispatched</span>
       </p>
+      {series.length > 7 && (
+        <p className={styles.scrollHint}>
+          Scroll the chart to view more dates.
+        </p>
+      )}
       <div
-        className={styles.scroll}
+        className={series.length > 7 ? styles.scroll : undefined}
         tabIndex={0}
         role="region"
-        aria-label="Physical stock chart"
+        aria-label="Physical stock chart. Exact amounts are available below."
       >
         <div
-          className={styles.plot}
+          className={`${styles.plot} ${series.length === 7 ? styles.week : ""}`}
           aria-hidden="true"
-          style={{ minWidth: series.length > 7 ? 550 : 286 }}
+          style={series.length > 7 ? { minWidth: 550 } : undefined}
         >
           <div className={styles.axis}>
             {[4, 3, 2, 1, 0].map((n) => (
@@ -117,12 +123,13 @@ function Activity({ activity }: { activity: Report["activity"] }) {
         </div>
       </div>
       <p className={styles.inset}>
-        {number.format(receiptCount)} goods receipts in this window
+        {number.format(receiptCount)} goods{" "}
+        {receiptCount === 1 ? "receipt" : "receipts"} in this window
       </p>
       <details className={styles.inset}>
         <summary>View daily movement values</summary>
         <div
-          className={styles.scroll}
+          className={`${styles.scroll} ${styles.dailyValues}`}
           role="region"
           aria-label="Daily movement values"
           tabIndex={0}
@@ -227,44 +234,9 @@ export function OperationsReport({ overview = false }: { overview?: boolean }) {
           {overview ? "Open reports" : "Open stock"}
         </Link>
       </header>
-      <form
-        className={styles.filters}
-        onSubmit={apply}
-        aria-label="Operations report filters"
-      >
-        <ReferencePicker
-          resource="warehouses"
-          label="Warehouse"
-          value={warehouse}
-          onChange={setWarehouse}
-          includeArchived
-        />
-        <label>
-          Movement window
-          <select value={days} onChange={(e) => setDays(e.target.value)}>
-            <option value="7">7 UTC days</option>
-            <option value="30">30 UTC days</option>
-            <option value="90">90 UTC days</option>
-          </select>
-        </label>
-        <button type="submit">Apply filters</button>
-      </form>
-      {loading && <p role="status">Loading operations data…</p>}
-      {error && (
-        <div role="alert">
-          <p>{error}</p>
-          <button type="button" onClick={reload}>
-            Try again
-          </button>
-        </div>
-      )}
       {data && (
-        <>
-          <p className={styles.scope}>
-            Scope · {data.warehouse?.name ?? "All warehouses"} · current
-            inventory and order status
-          </p>
-          <dl className={styles.strip}>
+        <div className={styles.summary}>
+          <dl className={styles.strip} aria-label="Inventory and open work">
             <div>
               <dt>On hand</dt>
               <dd>{units(data.stock.onHand)}</dd>
@@ -284,6 +256,51 @@ export function OperationsReport({ overview = false }: { overview?: boolean }) {
               </dd>
             </div>
           </dl>
+          <p className={styles.scope}>
+            Scope · {data.warehouse?.name ?? "All warehouses"} · current
+            inventory and order status
+          </p>
+        </div>
+      )}
+      <FilterBar
+        label="Show operations report filters"
+        summary={`${filter.days} UTC days${data?.warehouse ? " · " + data.warehouse.name : ""}`}
+      >
+        <form
+          className={styles.filters}
+          onSubmit={apply}
+          aria-label="Operations report filters"
+        >
+          <ReferencePicker
+            resource="warehouses"
+            label="Warehouse"
+            value={warehouse}
+            onChange={setWarehouse}
+            compact
+            includeArchived
+          />
+          <label>
+            Movement window
+            <select value={days} onChange={(e) => setDays(e.target.value)}>
+              <option value="7">7 UTC days</option>
+              <option value="30">30 UTC days</option>
+              <option value="90">90 UTC days</option>
+            </select>
+          </label>
+          <button type="submit">Apply filters</button>
+        </form>
+      </FilterBar>
+      {loading && <p role="status">Loading operations data…</p>}
+      {error && (
+        <div role="alert">
+          <p>{error}</p>
+          <button type="button" onClick={reload}>
+            Try again
+          </button>
+        </div>
+      )}
+      {data && (
+        <>
           <div className={styles.split}>
             <Activity activity={data.activity} />
             <section className={styles.panel}>
@@ -340,12 +357,12 @@ export function OperationsReport({ overview = false }: { overview?: boolean }) {
             </div>
             {data.warehouses.items.length ? (
               <div
-                className={styles.scroll}
+                className={`${styles.scroll} ${styles.warehouseTable}`}
                 role="region"
                 aria-label="Warehouse balances"
                 tabIndex={0}
               >
-                <table className={styles.table}>
+                <table className={`${styles.table} workspace-table`}>
                   <thead>
                     <tr>
                       <th scope="col">Warehouse</th>
@@ -368,6 +385,33 @@ export function OperationsReport({ overview = false }: { overview?: boolean }) {
               </div>
             ) : (
               <p className={styles.inset}>No warehouses on this page.</p>
+            )}
+            {data.warehouses.items.length > 0 && (
+              <ul
+                className={styles.warehouseCards}
+                role="list"
+                aria-label="Warehouse balances"
+              >
+                {data.warehouses.items.map((row) => (
+                  <li key={row.id}>
+                    <strong>{row.name}</strong>
+                    <dl>
+                      <div>
+                        <dt>On hand</dt>
+                        <dd>{units(row.onHand)}</dd>
+                      </div>
+                      <div>
+                        <dt>Reserved</dt>
+                        <dd>{units(row.reserved)}</dd>
+                      </div>
+                      <div>
+                        <dt>Available</dt>
+                        <dd>{units(row.available)}</dd>
+                      </div>
+                    </dl>
+                  </li>
+                ))}
+              </ul>
             )}
             <Pagination
               data={data.warehouses}

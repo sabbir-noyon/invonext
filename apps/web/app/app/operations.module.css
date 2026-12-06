@@ -29,40 +29,43 @@
   text-decoration: none;
 }
 .filters {
-  background: var(--surface, #fff);
-  border: 1px solid var(--line, #d3e0dc);
-  border-radius: 9px;
-  padding: 14px;
+  padding: 10px 14px;
   display: flex;
   align-items: end;
-  gap: 12px;
+  gap: 10px;
   flex-wrap: wrap;
 }
-.filters label {
+.filters > label {
   display: grid;
   gap: 5px;
 }
-.filters fieldset {
-  max-width: 100%;
+.filters > fieldset {
+  max-width: min(100%, 25rem);
   min-width: 0;
-  display: grid;
-  gap: 8px;
-  border: 1px solid var(--line);
-  border-radius: 7px;
-  padding: 8px 12px 12px;
 }
-.filters legend {
-  color: var(--muted);
-  padding-inline: 4px;
-}
-.filters select {
+.filters > label > :is(input, select) {
+  box-sizing: border-box;
   min-height: 2.75rem;
   padding: 0.5rem;
   font: inherit;
 }
+.filterBar {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  min-width: 0;
+}
+.filterToggle {
+  display: none;
+}
+.summary {
+  display: grid;
+  gap: 6px;
+}
 .scope {
   margin: 0;
   color: var(--muted, #49625e);
+  font-size: 0.875rem;
 }
 .strip {
   margin: 0;
@@ -74,7 +77,10 @@
   border-radius: 9px;
 }
 .strip div {
-  padding: 14px 18px;
+  display: grid;
+  align-content: start;
+  gap: 0;
+  padding: 12px 16px;
   min-width: 0;
 }
 .strip div + div {
@@ -82,12 +88,14 @@
 }
 .strip dt {
   color: var(--muted, #49625e);
+  font-size: 0.875rem;
 }
 .strip dd {
   margin: 3px 0 0;
   font-size: clamp(21px, 3vw, 33px);
   font-weight: 720;
   letter-spacing: -0.035em;
+  line-height: 1.15;
   font-variant-numeric: tabular-nums;
   overflow-wrap: anywhere;
 }
@@ -101,6 +109,8 @@
   border-radius: 9px;
   background: var(--surface, #fff);
   min-width: 0;
+  margin-block-start: 0;
+  padding-block-start: 0;
 }
 .panelTitle {
   padding: 16px 18px;
@@ -147,6 +157,17 @@
 .scroll {
   overflow: auto;
   max-width: 100%;
+}
+.scrollHint {
+  margin: 0 18px 8px;
+  color: var(--text-muted);
+  font-size: 0.8125rem;
+}
+.dailyValues {
+  margin-block-start: 8px;
+}
+.warehouseCards {
+  display: none;
 }
 .legend {
   display: flex;
@@ -230,5 +251,82 @@
   }
   .strip div:nth-child(n + 3) {
     border-top: 1px solid var(--line, #d3e0dc);
+  }
+}
+@media (max-width: 650px) {
+  .workspace {
+    gap: 14px;
+  }
+  .filterToggle {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 8px;
+    width: 100%;
+    border: 0;
+    border-radius: 8px;
+    text-align: start;
+  }
+  .filterToggle::after {
+    content: "+";
+    margin-inline-start: auto;
+  }
+  .filterToggle[aria-expanded="true"]::after {
+    content: "−";
+  }
+  .filterToggle span {
+    color: var(--text-muted);
+    font-size: 0.8125rem;
+  }
+  .filterContent[data-expanded="false"] {
+    display: none;
+  }
+  .filters {
+    display: grid;
+    padding: 10px 12px 12px;
+    border-block-start: 1px solid var(--border);
+  }
+  .filters > label > :is(input, select) {
+    width: 100%;
+  }
+  .filters > fieldset {
+    max-width: 100%;
+  }
+  .warehouseTable {
+    display: none;
+  }
+  .warehouseCards {
+    display: grid;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .warehouseCards li {
+    padding: 12px 16px;
+    border-block-start: 1px solid var(--border);
+  }
+  .warehouseCards dl {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 4px 8px;
+    margin: 5px 0 0;
+  }
+  .warehouseCards dl > div {
+    display: grid;
+    align-content: start;
+    font-size: 0.875rem;
+  }
+  .warehouseCards dt {
+    color: var(--text-muted);
+  }
+  .warehouseCards dd {
+    font-weight: 650;
+  }
+  .week .day:nth-child(even) .tick {
+    visibility: hidden;
+  }
+  .plot {
+    margin-inline: 10px;
+    grid-template-columns: 32px minmax(0, 1fr);
   }
 }

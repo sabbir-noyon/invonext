@@ -1,7 +1,66 @@
-.desktopBalances {
-  background: var(--surface);
+.notice {
+  padding: 10px 14px;
+  background: var(--success-surface);
+  color: var(--success-text);
+  border-radius: 8px;
+  margin: 0;
+}
+.views {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  justify-self: start;
+  padding: 3px;
+  background: var(--surface-muted);
   border: 1px solid var(--border);
-  border-radius: 9px;
+  border-radius: 8px;
+}
+.views button {
+  border-color: transparent;
+  background: transparent;
+}
+.views button[aria-pressed="true"] {
+  border-color: var(--border);
+  background: var(--surface);
+  box-shadow: inset 0 -2px var(--primary);
+  color: var(--link);
+}
+.desktopBalances {
+  margin: 0;
+}
+.balanceSummary {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  border-block: 1px solid var(--border);
+  margin: 0;
+}
+.balanceSummary > div {
+  display: grid;
+  padding: 8px 14px;
+  align-content: start;
+}
+.balanceSummary > div + div {
+  border-inline-start: 1px solid var(--border);
+}
+.balanceSummary dt {
+  color: var(--text-muted);
+  font-size: 0.8125rem;
+}
+.balanceSummary dd {
+  font-size: 1.25rem;
+  font-weight: 700;
+}
+.results :is(small, time) {
+  font-variant-numeric: tabular-nums;
+}
+.results small {
+  display: block;
+  color: var(--text-muted);
+}
+.balanceTable :is(th, td):nth-child(n + 3):nth-child(-n + 5),
+.movementTable :is(th, td):nth-child(4) {
+  text-align: end;
+  font-variant-numeric: tabular-nums;
 }
 .caption {
   padding: 10px 15px;
@@ -12,11 +71,76 @@
 .mobileBalances {
   display: none;
 }
+.adjustmentPanel {
+  padding: 16px;
+}
+.adjustmentPanel h2 {
+  margin-block-start: 0;
+}
+.adjustmentForm {
+  display: grid;
+  gap: 12px;
+}
+.adjustmentForm > button {
+  justify-self: start;
+}
+.dialog {
+  box-sizing: border-box;
+  padding: 20px;
+  width: min(32rem, calc(100% - 2rem));
+  max-height: calc(100% - 2rem);
+  overflow: auto;
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  box-shadow: 0 16px 48px rgb(0 0 0 / 25%);
+}
+.dialog::backdrop {
+  background: rgb(9 28 29 / 66%);
+}
+.dialog h2 {
+  margin-block: 0 8px;
+  font-size: 1.25rem;
+}
+.dialogFeedback {
+  background: var(--error-surface);
+  border-radius: 8px;
+  padding: 10px 12px;
+  margin-block: 0 12px;
+  color: var(--error-text);
+}
+.dialogFeedback p {
+  margin: 0;
+}
+.dialogFeedback p + p {
+  margin-block-start: 5px;
+}
+.dialogActions {
+  justify-content: end;
+}
 @media (max-width: 735px) {
   .desktopBalances {
     display: none;
   }
   .mobileBalances {
     display: grid;
+    padding-inline: 0;
+    margin-block: 0;
+    list-style: none;
+  }
+  .mobileBalances > li {
+    padding: 12px 14px;
+    border-block-start: 1px solid var(--border);
+  }
+  .mobileBalances :global(.detail-facts) {
+    margin-block: 8px 0;
+  }
+  .mobileBalances :global(.detail-facts) dd {
+    min-width: 0;
+    text-align: end;
+  }
+  .balanceSummary > div {
+    padding: 8px 10px;
   }
 }
