@@ -218,10 +218,18 @@ async function constrainedPost(
         const deadline = performance.now() + 2_500;
         while (performance.now() < deadline) {
           const [result] = await db.$queryRaw<{ count: bigint }[]>`
-          SELECT count(*) FROM pg_stat_activity AS waiting
-          WHERE datname = current_database() AND wait_event_type = 'Lock'
-            AND query ILIKE '%UPDATE stock_balances%'
-            AND ${blocker.pid}::integer = ANY(pg_blocking_pids(waiting.pid))
+          WITH RECURSIVE balance_waiters(pid) AS (
+            SELECT ${blocker.pid}::integer
+            UNION
+            SELECT activity.pid
+            FROM pg_stat_activity AS activity
+            JOIN balance_waiters AS blocked
+              ON blocked.pid = ANY(pg_blocking_pids(activity.pid))
+            WHERE activity.datname = current_database()
+              AND activity.wait_event_type = 'Lock'
+              AND activity.query ILIKE '%UPDATE stock_balances%'
+          )
+          SELECT count(*) FROM balance_waiters WHERE pid <> ${blocker.pid}::integer
         `;
           if (result.count >= 2n) return;
           await delay(30);
