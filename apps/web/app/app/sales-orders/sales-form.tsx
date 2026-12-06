@@ -113,6 +113,7 @@ export function SalesForm({
         onChange={setWarehouse}
         required
         disabled={saving}
+        compact
       />
       <ReferencePicker
         resource="skus"
@@ -120,6 +121,7 @@ export function SalesForm({
         value={sku}
         onChange={setSku}
         disabled={saving || lines.length >= maxOrderLines}
+        compact
       />
       <button
         type="button"
@@ -170,7 +172,7 @@ export function SalesForm({
       )}
       <div role="alert">{problem}</div>
       <div className="portal-actions">
-        <button type="submit" disabled={saving}>
+        <button type="submit" className="primary-action" disabled={saving}>
           {order ? "Save draft" : "Create draft"}
         </button>
         <button type="button" onClick={onClose} disabled={saving}>

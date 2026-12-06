@@ -1,6 +1,8 @@
 import { useState } from "react";
 import { ApiError, messageFor, requestJson } from "../../portal-api";
 import { useWorkspace } from "../portal-session";
+import { OrderConfirmation } from "../purchase-orders/order-workspace";
+import styles from "../purchase-orders/order-workspace.module.css";
 import {
   confirmSalesAction,
   startSalesAction,
@@ -71,74 +73,68 @@ export function SalesActions({
   if (order.status !== "DRAFT" && order.status !== "RESERVED") return null;
 
   return (
-    <section aria-labelledby="sales-actions">
-      <h2 id="sales-actions">Order actions</h2>
-      {confirming ? (
-        <>
-          <p>
-            {confirming === "fulfill"
-              ? "Fulfill every line and deduct its reserved stock?"
-              : order.status === "RESERVED"
-                ? "Cancel this order and release its reserved stock?"
-                : "Cancel this draft order?"}
-          </p>
-          <div className="portal-actions">
-            <button
-              type="button"
-              disabled={pending}
-              className="primary-action"
-              onClick={() => void transition(confirming)}
-            >
-              {confirming === "fulfill"
-                ? "Confirm fulfillment"
-                : "Confirm cancellation"}
-            </button>
-            <button
-              type="button"
-              disabled={pending}
-              onClick={() => setConfirming(undefined)}
-            >
-              Back to order actions
-            </button>
-          </div>
-        </>
-      ) : (
-        <div className="portal-actions">
-          {order.status === "DRAFT" ? (
-            <button
-              type="button"
-              disabled={pending}
-              className="primary-action"
-              onClick={() => void transition("reserve")}
-            >
-              Reserve order
-            </button>
-          ) : (
-            <button
-              type="button"
-              disabled={pending}
-              className="primary-action"
-              onClick={() => setConfirming("fulfill")}
-            >
-              Fulfill order
-            </button>
-          )}
+    <div className={styles.actionsArea}>
+      <div className="portal-actions">
+        {order.status === "DRAFT" ? (
           <button
             type="button"
             disabled={pending}
-            onClick={() => setConfirming("cancel")}
+            className="primary-action"
+            onClick={() => void transition("reserve")}
           >
-            Cancel order
+            Reserve order
           </button>
-        </div>
-      )}
-      {pending && <p role="status">Updating order…</p>}
-      <div role="alert">{problem}</div>
-      {problem && (
+        ) : (
+          <button
+            type="button"
+            disabled={pending}
+            className="primary-action"
+            onClick={() => setConfirming("fulfill")}
+          >
+            Fulfill order
+          </button>
+        )}
+        <button
+          type="button"
+          disabled={pending}
+          onClick={() => setConfirming("cancel")}
+        >
+          Cancel order
+        </button>
+      </div>
+      <OrderConfirmation
+        open={Boolean(confirming)}
+        title={
+          confirming === "fulfill"
+            ? "Fulfill sales order"
+            : "Cancel sales order"
+        }
+        confirmLabel={
+          confirming === "fulfill"
+            ? "Confirm fulfillment"
+            : "Confirm cancellation"
+        }
+        dismissLabel="Back to order actions"
+        busy={pending}
+        problem={problem}
+        onConfirm={() => {
+          if (confirming) void transition(confirming);
+        }}
+        onDismiss={() => setConfirming(undefined)}
+      >
+        {confirming === "fulfill"
+          ? "Fulfill every line and deduct its reserved stock?"
+          : order.status === "RESERVED"
+            ? "Cancel this order and release its reserved stock?"
+            : "Cancel this draft order?"}
+      </OrderConfirmation>
+      {pending && !confirming && <p role="status">Updating order…</p>}
+      {!confirming && <div role="alert">{problem}</div>}
+      {problem && !confirming && (
         <button type="button" disabled={pending} onClick={onRefresh}>
           Refresh order status
         </button>
       )}
-    </section>
+    </div>
   );
 }

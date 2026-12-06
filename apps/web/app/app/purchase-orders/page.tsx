@@ -10,6 +10,8 @@ import { ReferencePicker, type Reference } from "../reference-picker";
 import { usePortalQuery, type Paginated } from "../use-portal-query";
 import { displayDate, orderStatuses, type OrderSummary } from "./order-data";
 import { OrderForm } from "./order-form";
+import { OrderRecords, OrderStatus } from "./order-workspace";
+import styles from "./order-workspace.module.css";
 
 export default function PurchaseOrdersPage() {
   const params = useSearchParams();
@@ -68,7 +70,7 @@ function PurchaseOrders({
 
   return (
     <>
-      <header>
+      <header className="workspace-heading">
         <h1>Purchase orders</h1>
         {canWrite && !creating && (
           <button
@@ -81,7 +83,10 @@ function PurchaseOrders({
         )}
       </header>
       {creating && (
-        <section aria-labelledby="new-order-heading">
+        <section
+          className="workspace-panel"
+          aria-labelledby="new-order-heading"
+        >
           <h2 id="new-order-heading" ref={newOrderHeading} tabIndex={-1}>
             New purchase order
           </h2>
@@ -97,11 +102,14 @@ function PurchaseOrders({
           />
         </section>
       )}
-      <section aria-labelledby="order-results">
+      <section
+        className={`workspace-panel ${styles.recordPanel}`}
+        aria-labelledby="order-results"
+      >
         <h2 id="order-results">Orders</h2>
         <form
           key={filterFormRevision}
-          className="portal-actions"
+          className={`portal-actions workspace-toolbar ${styles.filterToolbar}`}
           aria-label="Purchase order filters"
           onSubmit={filter}
         >
@@ -126,6 +134,7 @@ function PurchaseOrders({
             value={warehouse}
             onChange={setWarehouse}
             includeArchived
+            compact
           />
           <button type="submit">Apply filters</button>
           {(filters.q || filters.warehouseId || filters.status !== "all") && (
@@ -154,45 +163,43 @@ function PurchaseOrders({
         {data && (
           <>
             {!data.items.length ? (
-              <p>
+              <p className={styles.empty}>
                 {filters.q || filters.warehouseId || filters.status !== "all"
                   ? "No matching purchase orders."
                   : "No purchase orders yet."}
               </p>
             ) : (
-              <ul className="record-list" aria-label="Purchase orders">
-                {data.items.map((order) => (
-                  <li key={order.id}>
+              <OrderRecords
+                label="Purchase orders"
+                rowLabel="Order reference"
+                columns={[
+                  { label: "Status" },
+                  { label: "Supplier" },
+                  { label: "Warehouse" },
+                  { label: "Created" },
+                ]}
+                rows={data.items.map((order) => ({
+                  id: order.id,
+                  title: (
                     <Link
                       href={`/app/purchase-orders/${encodeURIComponent(order.id)}`}
                     >
                       {order.number}
                     </Link>
-                    <dl className="detail-facts">
-                      <div>
-                        <dt>Status</dt>
-                        <dd>{orderStatuses[order.status]}</dd>
-                      </div>
-                      <div>
-                        <dt>Supplier</dt>
-                        <dd>{order.supplier.name}</dd>
-                      </div>
-                      <div>
-                        <dt>Warehouse</dt>
-                        <dd>{order.warehouse.name}</dd>
-                      </div>
-                      <div>
-                        <dt>Created</dt>
-                        <dd>
-                          <time dateTime={order.createdAt}>
-                            {displayDate(order.createdAt)}
-                          </time>
-                        </dd>
-                      </div>
-                    </dl>
-                  </li>
-                ))}
-              </ul>
+                  ),
+                  cells: [
+                    <OrderStatus
+                      status={order.status}
+                      label={orderStatuses[order.status]}
+                    />,
+                    order.supplier.name,
+                    order.warehouse.name,
+                    <time dateTime={order.createdAt}>
+                      {displayDate(order.createdAt)}
+                    </time>,
+                  ],
+                }))}
+              />
             )}
             <Pagination
               data={data}

@@ -12,18 +12,26 @@ export default function NewSalesOrderPage() {
 
   return (
     <>
-      <h1>New sales order</h1>
+      <header className="workspace-heading">
+        <div>
+          <Link href="/app/sales-orders">Back to sales orders</Link>
+          <h1>New sales order</h1>
+        </div>
+      </header>
       {canChangeSalesOrders(session.role) ? (
-        <SalesForm
-          onSaved={(order) =>
-            router.replace(`/app/sales-orders/${encodeURIComponent(order.id)}`)
-          }
-          onClose={() => router.replace("/app/sales-orders")}
-        />
+        <div className="workspace-panel">
+          <SalesForm
+            onSaved={(order) =>
+              router.replace(
+                `/app/sales-orders/${encodeURIComponent(order.id)}`,
+              )
+            }
+            onClose={() => router.replace("/app/sales-orders")}
+          />
+        </div>
       ) : (
         <>
           <p role="alert">You do not have permission to create sales orders.</p>
-          <Link href="/app/sales-orders">Back to sales orders</Link>
         </>
       )}
     </>

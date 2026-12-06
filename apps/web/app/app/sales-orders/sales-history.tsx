@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Pagination } from "../pagination";
 import { useWorkspace } from "../portal-session";
 import { displayDate } from "../purchase-orders/order-data";
+import styles from "../purchase-orders/order-workspace.module.css";
 import { usePortalQuery, type Paginated } from "../use-portal-query";
 import { salesStatuses, type SalesStatus } from "./sales-data";
 
@@ -31,7 +32,10 @@ export function SalesHistory({ id }: { id: string }) {
   );
 
   return (
-    <section aria-labelledby="sales-history">
+    <section
+      className={`workspace-panel ${styles.recordPanel}`}
+      aria-labelledby="sales-history"
+    >
       <h2 id="sales-history">Order history</h2>
       {loading && <p role="status">Loading order history…</p>}
       {error && (
@@ -45,24 +49,24 @@ export function SalesHistory({ id }: { id: string }) {
       {data && (
         <>
           {data.items.length === 0 ? (
-            <p>No order actions recorded.</p>
+            <p className={styles.empty}>No order actions recorded.</p>
           ) : (
-            <ul className="record-list">
+            <ol className={styles.timeline} role="list">
               {data.items.map((event) => (
                 <li key={event.id}>
                   <strong>{eventLabels[event.action]}</strong>
-                  <p>
+                  <p className={styles.metadata}>
                     {salesStatuses[event.fromStatus]} to{" "}
                     {salesStatuses[event.toStatus]}
                   </p>
-                  <p>
+                  <p className={styles.metadata}>
                     <time dateTime={event.createdAt}>
                       {displayDate(event.createdAt)}
                     </time>
                   </p>
                 </li>
               ))}
-            </ul>
+            </ol>
           )}
           <Pagination
             data={data}

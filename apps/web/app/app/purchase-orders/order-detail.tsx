@@ -8,6 +8,12 @@ import { referenceName } from "../reference-picker";
 import { usePortalQuery } from "../use-portal-query";
 import { displayDate, orderStatuses, type PurchaseOrder } from "./order-data";
 import { OrderForm } from "./order-form";
+import {
+  OrderConfirmation,
+  OrderRecords,
+  OrderStatus,
+} from "./order-workspace";
+import styles from "./order-workspace.module.css";
 import { ReceiptHistory, ReceiveOrder } from "./receiving";
 
 export function OrderDetail({ id }: { id: string }) {
@@ -32,6 +38,7 @@ export function OrderDetail({ id }: { id: string }) {
     order?.status === "SUBMITTED" || order?.status === "PARTIALLY_RECEIVED";
   const canCancel = draft || order?.status === "SUBMITTED";
   const quantities = new Intl.NumberFormat();
+  const hasCosts = order?.lines.some((line) => line.unitCostMinor !== null);
 
   function complete(message: string) {
     setNotice(message);
@@ -69,12 +76,20 @@ export function OrderDetail({ id }: { id: string }) {
 
   return (
     <>
-      <p>
-        <Link href="/app/purchase-orders">Back to purchase orders</Link>
-      </p>
-      <h1>{order?.number ?? "Purchase order"}</h1>
+      <header className="workspace-heading">
+        <div>
+          <Link href="/app/purchase-orders">Back to purchase orders</Link>
+          <h1>{order?.number ?? "Purchase order"}</h1>
+        </div>
+        {order && (
+          <OrderStatus
+            status={order.status}
+            label={orderStatuses[order.status]}
+          />
+        )}
+      </header>
       <div role="status">{notice}</div>
-      <div role="alert">{problem}</div>
+      {!confirming && <div role="alert">{problem}</div>}
       {loading && <p role="status">Loading purchase order…</p>}
       {error && (
         <>
@@ -86,95 +101,135 @@ export function OrderDetail({ id }: { id: string }) {
       )}
       {order && (
         <>
-          <dl className="detail-facts">
-            <div>
-              <dt>Status</dt>
-              <dd>{orderStatuses[order.status]}</dd>
-            </div>
-            <div>
-              <dt>Supplier</dt>
-              <dd>{order.supplier.name}</dd>
-            </div>
-            <div>
-              <dt>Warehouse</dt>
-              <dd>{order.warehouse.name}</dd>
-            </div>
-            <div>
-              <dt>Created</dt>
-              <dd>
-                <time dateTime={order.createdAt}>
-                  {displayDate(order.createdAt)}
-                </time>
-              </dd>
-            </div>
-            {order.currency && (
-              <div>
-                <dt>Currency</dt>
-                <dd>{order.currency}</dd>
-              </div>
-            )}
-          </dl>
-          {!canWrite && (draft || canReceive) && (
-            <p>
-              View only. Owners, Admins and Inventory Managers can manage
-              purchase orders and receipts.
-            </p>
-          )}
-          {canWrite && !editing && !confirming && (draft || canCancel) && (
-            <div className="portal-actions">
-              {draft && (
-                <>
-                  <button
-                    type="button"
-                    disabled={pending}
-                    onClick={() => setEditing(true)}
-                  >
-                    Edit draft
-                  </button>
-                  <button
-                    type="button"
-                    className="primary-action"
-                    disabled={pending}
-                    onClick={() => void transition("submit")}
-                  >
-                    Submit order
-                  </button>
-                </>
+          <div className={styles.detailGrid}>
+            <section
+              className={`workspace-panel ${styles.recordPanel}`}
+              aria-labelledby="order-lines"
+            >
+              <h2 id="order-lines">Order lines</h2>
+              <OrderRecords
+                label="Purchase order lines"
+                rowLabel="SKU"
+                columns={[
+                  { label: "Ordered", numeric: true },
+                  { label: "Received", numeric: true },
+                  { label: "Remaining", numeric: true },
+                  ...(hasCosts ? [{ label: "Unit cost", numeric: true }] : []),
+                ]}
+                rows={order.lines.map((line) => ({
+                  id: line.id,
+                  title: referenceName(line.sku),
+                  cells: [
+                    quantities.format(line.orderedQuantity),
+                    quantities.format(line.receivedQuantity),
+                    quantities.format(
+                      line.orderedQuantity - line.receivedQuantity,
+                    ),
+                    line.unitCostMinor === null
+                      ? "—"
+                      : `${quantities.format(line.unitCostMinor)} ${order.currency} minor units`,
+                  ],
+                }))}
+              />
+            </section>
+            <section
+              className={`workspace-panel ${styles.recordPanel}`}
+              aria-labelledby="purchase-summary"
+            >
+              <h2 id="purchase-summary">Order summary</h2>
+              <dl className={styles.facts}>
+                <div>
+                  <dt>Supplier</dt>
+                  <dd>{order.supplier.name}</dd>
+                </div>
+                <div>
+                  <dt>Warehouse</dt>
+                  <dd>{order.warehouse.name}</dd>
+                </div>
+                <div>
+                  <dt>Lines</dt>
+                  <dd>{quantities.format(order.lines.length)}</dd>
+                </div>
+                <div>
+                  <dt>Units received</dt>
+                  <dd>
+                    {quantities.format(
+                      order.lines.reduce(
+                        (total, line) => total + line.receivedQuantity,
+                        0,
+                      ),
+                    )}
+                  </dd>
+                </div>
+                <div>
+                  <dt>Created</dt>
+                  <dd>
+                    <time dateTime={order.createdAt}>
+                      {displayDate(order.createdAt)}
+                    </time>
+                  </dd>
+                </div>
+                {order.currency && (
+                  <div>
+                    <dt>Currency</dt>
+                    <dd>{order.currency}</dd>
+                  </div>
+                )}
+              </dl>
+              {!canWrite && (draft || canReceive) && (
+                <p>
+                  View only. Owners, Admins and Inventory Managers can manage
+                  purchase orders and receipts.
+                </p>
               )}
-              {canCancel && (
-                <button
-                  type="button"
-                  disabled={pending}
-                  onClick={() => setConfirming(true)}
-                >
-                  Cancel order
-                </button>
+              {canWrite && !editing && (draft || canCancel) && (
+                <div className="portal-actions">
+                  {draft && (
+                    <>
+                      <button
+                        type="button"
+                        disabled={pending}
+                        onClick={() => setEditing(true)}
+                      >
+                        Edit draft
+                      </button>
+                      <button
+                        type="button"
+                        className="primary-action"
+                        disabled={pending}
+                        onClick={() => void transition("submit")}
+                      >
+                        Submit order
+                      </button>
+                    </>
+                  )}
+                  {canCancel && (
+                    <button
+                      type="button"
+                      disabled={pending}
+                      onClick={() => setConfirming(true)}
+                    >
+                      Cancel order
+                    </button>
+                  )}
+                </div>
               )}
-            </div>
-          )}
-          {confirming && (
-            <div>
-              <p>Cancel this purchase order?</p>
-              <div className="portal-actions">
-                <button
-                  type="button"
-                  disabled={pending}
-                  onClick={() => void transition("cancel")}
-                >
-                  Confirm cancellation
-                </button>
-                <button
-                  type="button"
-                  disabled={pending}
-                  onClick={() => setConfirming(false)}
-                >
-                  Keep order
-                </button>
-              </div>
-            </div>
-          )}
+              <OrderConfirmation
+                open={confirming}
+                title="Cancel purchase order"
+                confirmLabel="Confirm cancellation"
+                dismissLabel="Keep order"
+                busy={pending}
+                problem={problem}
+                onConfirm={() => void transition("cancel")}
+                onDismiss={() => setConfirming(false)}
+              >
+                Cancel this purchase order?
+              </OrderConfirmation>
+            </section>
+          </div>
           {editing && (
-            <section aria-labelledby="edit-order">
+            <section className="workspace-panel" aria-labelledby="edit-order">
               <h2 id="edit-order">Edit draft</h2>
               <OrderForm
                 order={order}
@@ -183,43 +238,6 @@ export function OrderDetail({ id }: { id: string }) {
               />
             </section>
           )}
-          <section aria-labelledby="order-lines">
-            <h2 id="order-lines">Order lines</h2>
-            <ul className="record-list">
-              {order.lines.map((line) => (
-                <li key={line.id}>
-                  <strong>{referenceName(line.sku)}</strong>
-                  <dl className="detail-facts">
-                    <div>
-                      <dt>Ordered</dt>
-                      <dd>{quantities.format(line.orderedQuantity)}</dd>
-                    </div>
-                    <div>
-                      <dt>Received</dt>
-                      <dd>{quantities.format(line.receivedQuantity)}</dd>
-                    </div>
-                    <div>
-                      <dt>Remaining</dt>
-                      <dd>
-                        {quantities.format(
-                          line.orderedQuantity - line.receivedQuantity,
-                        )}
-                      </dd>
-                    </div>
-                    {line.unitCostMinor !== null && (
-                      <div>
-                        <dt>Unit cost</dt>
-                        <dd>
-                          {quantities.format(line.unitCostMinor)}{" "}
-                          {order.currency} minor units
-                        </dd>
-                      </div>
-                    )}
-                  </dl>
-                </li>
-              ))}
-            </ul>
-          </section>
           {canWrite && canReceive && !confirming && (
             <ReceiveOrder
               order={order}

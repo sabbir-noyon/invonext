@@ -149,6 +149,7 @@ export function OrderForm({
         onChange={setSupplier}
         required
         disabled={saving}
+        compact
       />
       <ReferencePicker
         resource="warehouses"
@@ -157,6 +158,7 @@ export function OrderForm({
         onChange={setWarehouse}
         required
         disabled={saving}
+        compact
       />
       <label>
         Currency
@@ -178,6 +180,7 @@ export function OrderForm({
         value={sku}
         onChange={setSku}
         disabled={saving || lines.length >= maxOrderLines}
+        compact
       />
       <button
         type="button"

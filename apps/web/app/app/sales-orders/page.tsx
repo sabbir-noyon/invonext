@@ -7,6 +7,8 @@ import { Pagination } from "../pagination";
 import { orderLinkFilters } from "../order-link-filters";
 import { useWorkspace } from "../portal-session";
 import { displayDate } from "../purchase-orders/order-data";
+import { OrderRecords, OrderStatus } from "../purchase-orders/order-workspace";
+import styles from "../purchase-orders/order-workspace.module.css";
 import { ReferencePicker, type Reference } from "../reference-picker";
 import { usePortalQuery, type Paginated } from "../use-portal-query";
 import {
@@ -62,40 +64,46 @@ function SalesOrders({
 
   return (
     <>
-      <h1>Sales orders</h1>
-      {canChangeSalesOrders(session.role) && (
-        <Link href="/app/sales-orders/new">New sales order</Link>
-      )}
-      <section aria-labelledby="sales-results">
+      <header className="workspace-heading">
+        <h1>Sales orders</h1>
+        {canChangeSalesOrders(session.role) && (
+          <Link className="primary-action" href="/app/sales-orders/new">
+            New sales order
+          </Link>
+        )}
+      </header>
+      <section
+        className={`workspace-panel ${styles.recordPanel}`}
+        aria-labelledby="sales-results"
+      >
         <h2 id="sales-results">Orders</h2>
         <form
-          className="portal-form"
+          className={`portal-actions workspace-toolbar ${styles.filterToolbar}`}
           aria-label="Sales order filters"
           onSubmit={filter}
         >
-          <div className="portal-actions">
-            <label>
-              Search
-              <input type="search" name="q" maxLength={100} />
-            </label>
-            <label>
-              Status
-              <select name="status" defaultValue={initial.status}>
-                <option value="all">All</option>
-                {Object.entries(salesStatuses).map(([value, label]) => (
-                  <option key={value} value={value}>
-                    {label}
-                  </option>
-                ))}
-              </select>
-            </label>
-          </div>
+          <label>
+            Search
+            <input type="search" name="q" maxLength={100} />
+          </label>
+          <label>
+            Status
+            <select name="status" defaultValue={initial.status}>
+              <option value="all">All</option>
+              {Object.entries(salesStatuses).map(([value, label]) => (
+                <option key={value} value={value}>
+                  {label}
+                </option>
+              ))}
+            </select>
+          </label>
           <ReferencePicker
             resource="warehouses"
             label="Filter by warehouse"
             value={warehouse}
             onChange={setWarehouse}
             includeArchived
+            compact
           />
           <button type="submit">Apply filters</button>
         </form>
@@ -111,26 +119,41 @@ function SalesOrders({
         {data && (
           <>
             {data.items.length === 0 ? (
-              <p>No matching sales orders.</p>
+              <p className={styles.empty}>
+                {filters.q || filters.warehouseId || filters.status !== "all"
+                  ? "No matching sales orders."
+                  : "No sales orders yet."}
+              </p>
             ) : (
-              <ul className="record-list" aria-label="Sales orders">
-                {data.items.map((order) => (
-                  <li key={order.id}>
+              <OrderRecords
+                label="Sales orders"
+                rowLabel="Order reference"
+                columns={[
+                  { label: "Status" },
+                  { label: "Warehouse" },
+                  { label: "Created" },
+                ]}
+                rows={data.items.map((order) => ({
+                  id: order.id,
+                  title: (
                     <Link
                       href={`/app/sales-orders/${encodeURIComponent(order.id)}`}
                     >
                       {order.number}
                     </Link>
-                    <p>{salesStatuses[order.status]}</p>
-                    <p>{order.warehouse.name}</p>
-                    <p>
-                      <time dateTime={order.createdAt}>
-                        {displayDate(order.createdAt)}
-                      </time>
-                    </p>
-                  </li>
-                ))}
-              </ul>
+                  ),
+                  cells: [
+                    <OrderStatus
+                      status={order.status}
+                      label={salesStatuses[order.status]}
+                    />,
+                    order.warehouse.name,
+                    <time dateTime={order.createdAt}>
+                      {displayDate(order.createdAt)}
+                    </time>,
+                  ],
+                }))}
+              />
             )}
             <Pagination
               data={data}

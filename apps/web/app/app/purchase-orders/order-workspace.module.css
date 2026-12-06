@@ -1,0 +1,160 @@
+.cards,
+.timeline,
+.receiptItems {
+  padding: 0;
+  margin-block: 0;
+  list-style: none;
+}
+
+.cards {
+  display: none;
+}
+
+.visuallyHidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.recordPanel {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.75rem;
+}
+
+.recordPanel h2 {
+  margin-block: 0;
+}
+
+.detailGrid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.65fr) minmax(17rem, 1fr);
+  align-items: start;
+  gap: 1.25rem;
+}
+
+.detailGrid > section {
+  min-width: 0;
+  margin-block: 0;
+}
+
+.facts {
+  display: grid;
+  margin: 0;
+}
+
+.facts > div {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.35fr);
+  gap: 0.5rem;
+  padding-block: 0.48rem;
+  border-bottom: 1px solid var(--line);
+}
+
+.facts > div:last-child {
+  border-bottom: 0;
+}
+
+.facts dt,
+.metadata {
+  color: var(--muted);
+}
+
+.facts dd {
+  margin: 0;
+  text-align: end;
+}
+
+.filterToolbar {
+  align-items: end;
+}
+
+.empty {
+  padding: 1rem;
+  margin: 0;
+  border-radius: 0.5rem;
+  background: var(--soft);
+}
+
+.timeline > li {
+  position: relative;
+  padding: 0 0 1rem 1rem;
+  margin-inline: 0.375rem 0;
+  border-inline-start: 1px solid var(--line);
+}
+
+.timeline > li::before {
+  position: absolute;
+  inset-block-start: 0.45rem;
+  inset-inline-start: -0.25rem;
+  content: "";
+  border-radius: 50%;
+  width: 0.45rem;
+  height: 0.45rem;
+  background: var(--primary);
+}
+
+.timeline p,
+.receiptItems {
+  margin-block: 0.25rem 0;
+}
+
+.receiptItems {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem 1rem;
+}
+
+.actionsArea {
+  display: grid;
+  gap: 0.5rem;
+}
+
+.actionsArea > :is(p, h3) {
+  margin: 0;
+}
+
+.dialogActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+@media (max-width: 900px) {
+  .detailGrid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 700px) {
+  .desktop {
+    display: none;
+  }
+
+  .cards {
+    display: grid;
+    gap: 0.625rem;
+  }
+
+  .cards > li {
+    min-width: 0;
+    padding: 0.75rem;
+    border: 1px solid var(--line);
+    border-radius: 0.5rem;
+    overflow-wrap: anywhere;
+  }
+
+  .cards a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 2.75rem;
+  }
+
+  .filterToolbar > label {
+    flex: 1 1 100%;
+    min-width: 0;
+  }
+}

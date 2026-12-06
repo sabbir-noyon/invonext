@@ -3,6 +3,7 @@ import { ApiError, messageFor, requestJson } from "../../portal-api";
 import { Pagination } from "../pagination";
 import { useWorkspace } from "../portal-session";
 import { usePortalQuery, type Paginated } from "../use-portal-query";
+import styles from "./order-workspace.module.css";
 import {
   boundedInteger,
   displayDate,
@@ -89,7 +90,10 @@ export function ReceiveOrder({
   }
 
   return (
-    <section aria-labelledby="receive-order">
+    <section
+      className={`workspace-panel ${styles.recordPanel}`}
+      aria-labelledby="receive-order"
+    >
       <h2 id="receive-order">Receive order</h2>
       <p>
         Enter the quantity received for each applicable line. Leave other lines
@@ -112,7 +116,7 @@ export function ReceiveOrder({
           </label>
         ))}
         <div role="alert">{problem}</div>
-        <button type="submit" disabled={saving}>
+        <button className="primary-action" type="submit" disabled={saving}>
           {saving ? "Recording receipt…" : "Record receipt"}
         </button>
       </form>
@@ -130,7 +134,10 @@ export function ReceiptHistory({ order }: { order: PurchaseOrder }) {
   const lines = new Map(order.lines.map((line) => [line.id, line.sku]));
 
   return (
-    <section aria-labelledby="receipt-history">
+    <section
+      className={`workspace-panel ${styles.recordPanel}`}
+      aria-labelledby="receipt-history"
+    >
       <h2 id="receipt-history">Receipt history</h2>
       {loading && <p role="status">Loading receipts…</p>}
       {error && (
@@ -144,18 +151,18 @@ export function ReceiptHistory({ order }: { order: PurchaseOrder }) {
       {data && (
         <>
           {data.items.length === 0 ? (
-            <p>No receipts recorded.</p>
+            <p className={styles.empty}>No receipts recorded.</p>
           ) : (
-            <ul className="record-list">
+            <ol className={styles.timeline} role="list">
               {data.items.map((receipt) => (
                 <li key={receipt.id}>
                   <strong>Receipt {receipt.id}</strong>
-                  <p>
+                  <p className={styles.metadata}>
                     <time dateTime={receipt.createdAt}>
                       {displayDate(receipt.createdAt)}
                     </time>
                   </p>
-                  <ul>
+                  <ul className={styles.receiptItems} role="list">
                     {receipt.lines.map((line) => (
                       <li key={line.id}>
                         {lines.get(line.purchaseOrderLineId)?.code ??
@@ -166,7 +173,7 @@ export function ReceiptHistory({ order }: { order: PurchaseOrder }) {
                   </ul>
                 </li>
               ))}
-            </ul>
+            </ol>
           )}
           <Pagination data={data} label="Receipt pages" onPage={setPage} />
         </>
