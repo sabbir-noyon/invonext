@@ -63,6 +63,11 @@
 .table {
   min-width: 34rem;
 }
+.scrollHint {
+  display: none;
+  color: var(--text-muted);
+  font-size: 0.875rem;
+}
 .identifier {
   word-break: break-word;
   overflow-wrap: anywhere;
@@ -110,6 +115,9 @@
   }
 }
 @media (max-width: 640px) {
+  .scrollHint {
+    display: block;
+  }
   .summary {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }

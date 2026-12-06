@@ -200,21 +200,20 @@ export function EventDetail({
             <p className={styles.description}>{event.connector.name}</p>
           )}
         </div>
-        {event && (
-          <button type="button" onClick={reload}>
-            Refresh event
-          </button>
-        )}
+        <button
+          type="button"
+          aria-disabled={loading}
+          onClick={() => {
+            if (!loading) reload();
+          }}
+        >
+          {error ? "Try again" : "Refresh event"}
+        </button>
       </header>
       {loading && <p role="status">Loading event…</p>}
       {error && (
         <div className={`workspace-panel ${styles.panel}`}>
           <p role="alert">{error}</p>
-          <div>
-            <button type="button" onClick={reload}>
-              Try again
-            </button>
-          </div>
         </div>
       )}
       {event && (
@@ -229,64 +228,75 @@ export function EventDetail({
               {event.attempts.length === 0 ? (
                 <p className={styles.note}>No attempts recorded.</p>
               ) : (
-                <div
-                  className="table-scroll"
-                  tabIndex={0}
-                  role="region"
-                  aria-labelledby="integration-attempts"
-                >
-                  <table
-                    className={`workspace-table ${styles.table}`}
-                    aria-labelledby="integration-attempts"
+                <>
+                  <p
+                    className={styles.scrollHint}
+                    id="integration-attempts-scroll"
                   >
-                    <thead>
-                      <tr>
-                        <th scope="col">Task</th>
-                        <th scope="col">Attempt</th>
-                        <th scope="col">Result</th>
-                        <th scope="col">Result code</th>
-                        <th scope="col">Time</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {event.attempts
-                        .slice((page - 1) * limit, page * limit)
-                        .map((attempt) => {
-                          const kind = outboxById.get(attempt.outboxEventId);
-                          const result = Object.hasOwn(
-                            attemptPresentation,
-                            attempt.status,
-                          )
-                            ? attemptPresentation[
-                                attempt.status as keyof typeof attemptPresentation
-                              ]
-                            : attemptPresentation.UNKNOWN;
-                          return (
-                            <tr key={attempt.id}>
-                              <th scope="row">
-                                {kind ? outboxLabels[kind] : "Delivery task"}
-                              </th>
-                              <td>{attempt.number}</td>
-                              <td>
-                                <span
-                                  className="status-pill"
-                                  data-tone={result.tone}
-                                >
-                                  {result.label}
-                                </span>
-                              </td>
-                              <td className={styles.identifier}>
-                                {attempt.code ?? "—"}
-                              </td>
-                              <td>
-                                <EventTime value={attempt.createdAt} />
-                              </td>
-                            </tr>
-                          );
-                        })}
-                    </tbody>
-                  </table>
-                </div>
+                    Scroll the table to see all columns.
+                  </p>
+                  <div
+                    className="table-scroll"
+                    tabIndex={0}
+                    role="region"
+                    aria-labelledby="integration-attempts"
+                    aria-describedby="integration-attempts-scroll"
+                  >
+                    <table
+                      className={`workspace-table ${styles.table}`}
+                      aria-labelledby="integration-attempts"
+                    >
+                      <thead>
+                        <tr>
+                          <th scope="col">Task</th>
+                          <th scope="col" data-numeric="">
+                            Attempt
+                          </th>
+                          <th scope="col">Result</th>
+                          <th scope="col">Result code</th>
+                          <th scope="col">Time</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {event.attempts
+                          .slice((page - 1) * limit, page * limit)
+                          .map((attempt) => {
+                            const kind = outboxById.get(attempt.outboxEventId);
+                            const result = Object.hasOwn(
+                              attemptPresentation,
+                              attempt.status,
+                            )
+                              ? attemptPresentation[
+                                  attempt.status as keyof typeof attemptPresentation
+                                ]
+                              : attemptPresentation.UNKNOWN;
+                            return (
+                              <tr key={attempt.id}>
+                                <th scope="row">
+                                  {kind ? outboxLabels[kind] : "Delivery task"}
+                                </th>
+                                <td data-numeric="">{attempt.number}</td>
+                                <td>
+                                  <span
+                                    className="status-pill"
+                                    data-tone={result.tone}
+                                  >
+                                    {result.label}
+                                  </span>
+                                </td>
+                                <td className={styles.identifier}>
+                                  {attempt.code ?? "—"}
+                                </td>
+                                <td>
+                                  <EventTime value={attempt.createdAt} />
+                                </td>
+                              </tr>
+                            );
+                          })}
+                      </tbody>
+                    </table>
+                  </div>
+                </>
               )}
               {event.attemptHistoryTruncated && (
                 <p className={styles.note}>
