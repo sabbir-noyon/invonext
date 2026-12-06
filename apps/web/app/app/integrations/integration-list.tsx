@@ -10,6 +10,7 @@ import { usePortalQuery, type Paginated } from "../use-portal-query";
 import {
   connectorLabels,
   eventLabels,
+  eventTones,
   integrationUrl,
   readIntegrationFilters,
   type Connector,
@@ -17,6 +18,7 @@ import {
   type IntegrationFilters,
   type IntegrationView,
 } from "./integration-data";
+import styles from "./integration.module.css";
 
 export function IntegrationList({
   view,
@@ -59,42 +61,37 @@ export function IntegrationList({
   }
 
   return (
-    <>
-      {isConnectors ? (
-        <>
-          <h1>Integrations</h1>
-          <p>
-            <Link href="/app/integrations/events">View inbound events</Link>
-          </p>
-        </>
-      ) : (
-        <>
-          <p>
-            <Link href="/app/integrations">Back to integrations</Link>
-          </p>
-          <h1>Inbound events</h1>
-          {connectorId && (
-            <p>
-              <Link
-                href={integrationUrl(view, {
-                  ...filters,
-                  page: 1,
-                  connectorId: undefined,
-                })}
-              >
-                Clear connector filter
-              </Link>
-            </p>
-          )}
-        </>
+    <div className={styles.screen}>
+      {!isConnectors && (
+        <Link className={styles.crumb} href="/app/integrations">
+          Back to integrations
+        </Link>
       )}
-      <section aria-labelledby="integration-results">
+      <header className="workspace-heading">
+        <div>
+          <h1>{isConnectors ? "Integrations" : "Inbound events"}</h1>
+          <p className={styles.description}>
+            {isConnectors
+              ? "Find partner connectors and open their event history."
+              : "Review received events and their order processing outcomes."}
+          </p>
+        </div>
+        {isConnectors && (
+          <Link className="primary-action" href="/app/integrations/events">
+            View inbound events
+          </Link>
+        )}
+      </header>
+      <section
+        className={`workspace-panel ${styles.panel}`}
+        aria-labelledby="integration-results"
+      >
         <h2 id="integration-results">
           {isConnectors ? "Connectors" : "Events"}
         </h2>
         <form
           key={JSON.stringify([connectorId, filters.q, filters.status])}
-          className="portal-actions"
+          className={`portal-actions workspace-toolbar ${styles.filters}`}
           aria-label={isConnectors ? "Connector filters" : "Event filters"}
           onSubmit={applyFilters}
         >
@@ -121,6 +118,17 @@ export function IntegrationList({
             </select>
           </label>
           <button type="submit">Apply filters</button>
+          {connectorId && (
+            <Link
+              href={integrationUrl(view, {
+                ...filters,
+                page: 1,
+                connectorId: undefined,
+              })}
+            >
+              Clear connector filter
+            </Link>
+          )}
           {(filters.q || filters.status !== "all") && (
             <Link
               href={integrationUrl(view, {
@@ -156,39 +164,92 @@ export function IntegrationList({
                   : "No matching events."}
               </p>
             ) : (
-              <ul className="record-list">
-                {data.items.map((item) =>
-                  "active" in item ? (
-                    <li key={item.id}>
-                      <strong>{item.name}</strong>
-                      <p>
-                        {item.active ? "Active" : "Inactive"} ·{" "}
-                        {item.warehouse.name}
-                      </p>
-                      <Link
-                        href={`/app/integrations/events?connectorId=${encodeURIComponent(item.id)}`}
-                      >
-                        View events for {item.name}
-                      </Link>
-                    </li>
-                  ) : (
-                    <li key={item.id}>
-                      <Link href={integrationUrl("events", filters, item.id)}>
-                        {item.externalEventId}
-                      </Link>
-                      <p>
-                        {eventLabels[item.status]} · {item.connector.name}
-                      </p>
-                      <p>External order {item.externalOrderId}</p>
-                      <p>
-                        <time dateTime={item.createdAt}>
-                          {displayDate(item.createdAt)}
-                        </time>
-                      </p>
-                    </li>
-                  ),
-                )}
-              </ul>
+              <div
+                className="table-scroll"
+                tabIndex={0}
+                role="region"
+                aria-labelledby="integration-results"
+              >
+                <table
+                  className={`workspace-table ${styles.table}`}
+                  aria-labelledby="integration-results"
+                >
+                  <thead>
+                    <tr>
+                      <th scope="col">
+                        {isConnectors ? "Connector" : "Event ID"}
+                      </th>
+                      <th scope="col">Status</th>
+                      <th scope="col">
+                        {isConnectors ? "Warehouse" : "Connector"}
+                      </th>
+                      <th scope="col">
+                        {isConnectors ? "Event history" : "External order ID"}
+                      </th>
+                      <th scope="col">
+                        {isConnectors ? "Created" : "Received"}
+                      </th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {data.items.map((item) =>
+                      "active" in item ? (
+                        <tr key={item.id}>
+                          <th scope="row">{item.name}</th>
+                          <td>
+                            <span
+                              className="status-pill"
+                              data-tone={item.active ? "success" : "neutral"}
+                            >
+                              {item.active ? "Active" : "Inactive"}
+                            </span>
+                          </td>
+                          <td>{item.warehouse.name}</td>
+                          <td>
+                            <Link
+                              href={`/app/integrations/events?connectorId=${encodeURIComponent(item.id)}`}
+                            >
+                              View events for {item.name}
+                            </Link>
+                          </td>
+                          <td>
+                            <time dateTime={item.createdAt}>
+                              {displayDate(item.createdAt)}
+                            </time>
+                          </td>
+                        </tr>
+                      ) : (
+                        <tr key={item.id}>
+                          <th className={styles.listId} scope="row">
+                            <Link
+                              href={integrationUrl("events", filters, item.id)}
+                            >
+                              {item.externalEventId}
+                            </Link>
+                          </th>
+                          <td>
+                            <span
+                              className="status-pill"
+                              data-tone={eventTones[item.status]}
+                            >
+                              {eventLabels[item.status]}
+                            </span>
+                          </td>
+                          <td>{item.connector.name}</td>
+                          <td className={styles.listId}>
+                            {item.externalOrderId}
+                          </td>
+                          <td>
+                            <time dateTime={item.createdAt}>
+                              {displayDate(item.createdAt)}
+                            </time>
+                          </td>
+                        </tr>
+                      ),
+                    )}
+                  </tbody>
+                </table>
+              </div>
             )}
             <Pagination
               data={data}
@@ -198,6 +259,6 @@ export function IntegrationList({
           </>
         )}
       </section>
-    </>
+    </div>
   );
 }

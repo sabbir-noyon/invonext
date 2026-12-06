@@ -5,6 +5,13 @@ export const eventLabels = {
   REJECTED: "Rejected",
 } as const;
 
+export const eventTones = {
+  PENDING: "warning",
+  RESERVED: "success",
+  INSUFFICIENT_STOCK: "warning",
+  REJECTED: "danger",
+} as const;
+
 export const connectorLabels = { active: "Active", inactive: "Inactive" };
 
 export type IntegrationView = "connectors" | "events";
