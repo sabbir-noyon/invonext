@@ -66,6 +66,14 @@
 .table th {
   white-space: nowrap;
 }
+.attemptTable {
+  /* Reserve room for the status while the region handles narrow viewports. */
+  min-width: 39rem;
+}
+.attemptResult {
+  white-space: nowrap;
+  overflow-wrap: normal;
+}
 .scrollHint {
   display: none;
   color: var(--text-muted);

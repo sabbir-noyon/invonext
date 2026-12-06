@@ -243,7 +243,7 @@ export function EventDetail({
                     aria-describedby="integration-attempts-scroll"
                   >
                     <table
-                      className={`workspace-table ${styles.table}`}
+                      className={`workspace-table ${styles.table} ${styles.attemptTable}`}
                       aria-labelledby="integration-attempts"
                     >
                       <thead>
@@ -276,7 +276,7 @@ export function EventDetail({
                                   {kind ? outboxLabels[kind] : "Delivery task"}
                                 </th>
                                 <td data-numeric="">{attempt.number}</td>
-                                <td>
+                                <td className={styles.attemptResult}>
                                   <span
                                     className="status-pill"
                                     data-tone={result.tone}
