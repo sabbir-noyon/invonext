@@ -442,6 +442,20 @@ a.primary-action {
   background: transparent;
 }
 
+.reference-picker-compact > label {
+  display: grid;
+  gap: 0.25rem;
+}
+
+.reference-picker-compact > label > select {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  min-height: 2.75rem;
+  padding: 0.5rem;
+  font: inherit;
+}
+
 .reference-search {
   margin-block-start: 0.25rem;
 }

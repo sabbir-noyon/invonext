@@ -31,7 +31,7 @@
 .filters {
   padding: 10px 14px;
   display: flex;
-  align-items: end;
+  align-items: start;
   gap: 10px;
   flex-wrap: wrap;
 }
@@ -42,6 +42,9 @@
 .filters > fieldset {
   max-width: min(100%, 25rem);
   min-width: 0;
+}
+.filters > button {
+  margin-block-start: 1.75rem;
 }
 .filters > label > :is(input, select) {
   box-sizing: border-box;
@@ -291,6 +294,10 @@
   }
   .filters > fieldset {
     max-width: 100%;
+  }
+  .filters > button {
+    justify-self: start;
+    margin-block-start: 0;
   }
   .warehouseTable {
     display: none;

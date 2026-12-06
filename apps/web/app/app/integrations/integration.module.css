@@ -63,6 +63,9 @@
 .table {
   min-width: 34rem;
 }
+.table th {
+  white-space: nowrap;
+}
 .scrollHint {
   display: none;
   color: var(--text-muted);
