@@ -31,6 +31,7 @@ export type DraftValues = {
 
 export type OrderListOptions = {
   q?: string;
+  warehouseId?: string;
   status: OrderStatus | "all";
   page: number;
   limit: number;
@@ -138,7 +139,7 @@ function queryInteger(
 }
 
 export function orderListOptions(query: unknown): OrderListOptions {
-  const input = object(query, ["q", "status", "page", "limit"]);
+  const input = object(query, ["q", "status", "warehouseId", "page", "limit"]);
   if (
     input.q !== undefined &&
     (typeof input.q !== "string" ||
@@ -156,6 +157,10 @@ export function orderListOptions(query: unknown): OrderListOptions {
   }
   return {
     q: input.q?.trim(),
+    warehouseId:
+      input.warehouseId === undefined
+        ? undefined
+        : resourceId(input.warehouseId).toLowerCase(),
     status,
     page: queryInteger(input.page, 1, pageMaximum),
     limit: queryInteger(input.limit, defaultLimit, pageLimit),

@@ -482,6 +482,7 @@ test(
       "?limit=101",
       "?status=invalid",
       "?status=draft",
+      "?warehouseId=invalid",
     ]) {
       await request(orders + query, 400, { session: a });
     }
@@ -510,6 +511,21 @@ test(
       { session: b },
     );
     assert.equal(foreignSearch.data.total, 0);
+    const ownWarehouse = await request<Page<OrderSummary>>(
+      orders + "?status=SUBMITTED&warehouseId=" + warehouseB.id,
+      200,
+      { session: b },
+    );
+    assert.deepEqual(
+      ownWarehouse.data.items.map(({ id }) => id),
+      [foreign.id],
+    );
+    const foreignWarehouse = await request<Page<OrderSummary>>(
+      orders + "?status=SUBMITTED&warehouseId=" + warehouseA.id,
+      200,
+      { session: b },
+    );
+    assert.equal(foreignWarehouse.data.total, 0);
     for (const session of [viewer, operator]) {
       await request(orders, 200, { session });
       await request(orderPath(main.id), 200, { session });

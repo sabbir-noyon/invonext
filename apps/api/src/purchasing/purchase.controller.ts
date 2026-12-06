@@ -198,6 +198,7 @@ export class PurchaseController {
 
   @Get()
   @Header("Cache-Control", "no-store")
+  @ApiQuery({ name: "warehouseId", required: false, schema: uuid })
   @ApiQuery({
     name: "q",
     required: false,

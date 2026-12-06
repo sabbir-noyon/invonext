@@ -91,7 +91,7 @@ export class PurchaseService {
 
   async list(
     { organizationId }: SessionPrincipal,
-    { q, status, page, limit }: OrderListOptions,
+    { q, status, warehouseId, page, limit }: OrderListOptions,
   ) {
     const query = q?.replace(/[\\%_]/g, (character) => "\\" + character);
     const match = query
@@ -99,6 +99,7 @@ export class PurchaseService {
       : undefined;
     const where: Prisma.PurchaseOrderWhereInput = {
       organizationId,
+      warehouseId,
       status: status === "all" ? undefined : status,
       OR: match
         ? [
