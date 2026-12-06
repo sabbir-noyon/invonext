@@ -1,6 +1,16 @@
 # InvoNext
 
-InvoNext is an inventory, orders and integration platform. The portal provides organization-scoped product, SKU, warehouse and supplier management. The platform also provides API health checks and a separate queue worker.
+InvoNext is a multi-organization operations platform for purchasing, warehouse inventory, sales orders and partner order processing. It tracks receipts and stock adjustments in an immutable ledger, reserves inventory before dispatch, and records integration delivery attempts and administrative actions.
+
+## Workspace in use
+
+The running application is shown with fictional business records.
+
+![Operations overview with warehouse stock, open work and daily movements](docs/screenshots/overview-light.png)
+
+- [Dark appearance](docs/screenshots/overview-dark.png) and [mobile overview](docs/screenshots/mobile-overview.png)
+- [Warehouse stock](docs/screenshots/stock.png) and [purchase receipt history](docs/screenshots/purchase-detail.png)
+- [Sales orders](docs/screenshots/sales.png) and [integration processing and delivery](docs/screenshots/integration.png)
 
 ## Requirements
 
@@ -108,7 +118,7 @@ The local partner simulator sends signed external orders and receives authentica
 
 The operations overview and reports show current stock position, purchasing and sales status, and warehouse-scoped physical movement activity. The inventory workspace supports audited manual adjustments for authorized roles. Owners and admins can review organization members and redacted audit records. See [workspace boundaries and architecture diagrams](docs/architecture/0006-operations-and-access.md).
 
-For local worker and recovery verification, use a separate disposable Compose project with its own PostgreSQL and Redis volumes. Stop any other service already using the approved loopback ports before starting it. The preserved local project and its volumes should be left intact.
+For local worker and recovery verification, use a separate checkout with an ignored `.env` and distinct credentials. The disposable Compose project gives PostgreSQL and Redis their own volumes. Confirm the approved loopback ports are available before starting it.
 
 ```powershell
 docker compose -p invonext-p02-gate-a up -d --wait postgres redis
