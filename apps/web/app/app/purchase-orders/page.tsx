@@ -1,27 +1,48 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Pagination } from "../pagination";
+import { orderLinkFilters } from "../order-link-filters";
 import { useWorkspace } from "../portal-session";
+import { ReferencePicker, type Reference } from "../reference-picker";
 import { usePortalQuery, type Paginated } from "../use-portal-query";
 import { displayDate, orderStatuses, type OrderSummary } from "./order-data";
 import { OrderForm } from "./order-form";
 
 export default function PurchaseOrdersPage() {
+  const params = useSearchParams();
+  const initial = orderLinkFilters(params, orderStatuses);
+  return <PurchaseOrders key={params.toString()} initial={initial} />;
+}
+
+function PurchaseOrders({
+  initial,
+}: {
+  initial: ReturnType<typeof orderLinkFilters>;
+}) {
   const router = useRouter();
   const { expire, session } = useWorkspace();
-  const [filters, setFilters] = useState({ q: "", status: "all", page: 1 });
+  const [warehouse, setWarehouse] = useState<Reference | null>(
+    initial.warehouse,
+  );
+  const [filters, setFilters] = useState({
+    q: "",
+    status: initial.status,
+    warehouseId: initial.warehouse?.id ?? "",
+    page: 1,
+  });
   const [creating, setCreating] = useState(false);
   const newOrderHeading = useRef<HTMLHeadingElement>(null);
-  const filtersForm = useRef<HTMLFormElement>(null);
+  const [filterFormRevision, setFilterFormRevision] = useState(0);
   const query = new URLSearchParams({
     q: filters.q,
     status: filters.status,
     page: String(filters.page),
     limit: "10",
   });
+  if (filters.warehouseId) query.set("warehouseId", filters.warehouseId);
   const { data, error, loading, reload } = usePortalQuery<
     Paginated<OrderSummary>
   >(`/purchase-orders?${query}`, expire);
@@ -39,6 +60,7 @@ export default function PurchaseOrdersPage() {
     setFilters({
       q: String(values.get("q") ?? "").trim(),
       status: String(values.get("status") ?? "all"),
+      warehouseId: warehouse?.id ?? "",
       page: 1,
     });
     reload();
@@ -78,7 +100,7 @@ export default function PurchaseOrdersPage() {
       <section aria-labelledby="order-results">
         <h2 id="order-results">Orders</h2>
         <form
-          ref={filtersForm}
+          key={filterFormRevision}
           className="portal-actions"
           aria-label="Purchase order filters"
           onSubmit={filter}
@@ -89,7 +111,7 @@ export default function PurchaseOrdersPage() {
           </label>
           <label>
             Status
-            <select name="status">
+            <select name="status" defaultValue={filters.status}>
               <option value="all">All</option>
               {Object.entries(orderStatuses).map(([value, label]) => (
                 <option key={value} value={value}>
@@ -98,13 +120,21 @@ export default function PurchaseOrdersPage() {
               ))}
             </select>
           </label>
+          <ReferencePicker
+            resource="warehouses"
+            label="Warehouse"
+            value={warehouse}
+            onChange={setWarehouse}
+            includeArchived
+          />
           <button type="submit">Apply filters</button>
-          {(filters.q || filters.status !== "all") && (
+          {(filters.q || filters.warehouseId || filters.status !== "all") && (
             <button
               type="button"
               onClick={() => {
-                filtersForm.current?.reset();
-                setFilters({ q: "", status: "all", page: 1 });
+                setWarehouse(null);
+                setFilters({ q: "", status: "all", warehouseId: "", page: 1 });
+                setFilterFormRevision((revision) => revision + 1);
                 reload();
               }}
             >
@@ -125,7 +155,7 @@ export default function PurchaseOrdersPage() {
           <>
             {!data.items.length ? (
               <p>
-                {filters.q || filters.status !== "all"
+                {filters.q || filters.warehouseId || filters.status !== "all"
                   ? "No matching purchase orders."
                   : "No purchase orders yet."}
               </p>

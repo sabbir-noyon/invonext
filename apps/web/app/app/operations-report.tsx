@@ -206,14 +206,13 @@ export function OperationsReport({ overview = false }: { overview?: boolean }) {
     setFilter({ days, warehouseId: warehouse?.id ?? "", page: 1 });
     reload();
   }
-  const openPurchases =
-    data?.purchasing
-      .filter(
-        (e) => e.status === "SUBMITTED" || e.status === "PARTIALLY_RECEIVED",
-      )
-      .reduce((total, e) => total + e.count, 0) ?? 0;
+  const awaitingReceipt =
+    data?.purchasing.find((e) => e.status === "SUBMITTED")?.count ?? 0;
+  const partiallyReceived =
+    data?.purchasing.find((e) => e.status === "PARTIALLY_RECEIVED")?.count ?? 0;
   const openSales =
     data?.sales.find((e) => e.status === "RESERVED")?.count ?? 0;
+  const orderScope = data?.warehouse ? { warehouseId: data.warehouse.id } : {};
   return (
     <div className={styles.workspace}>
       <header className={styles.heading}>
@@ -280,7 +279,9 @@ export function OperationsReport({ overview = false }: { overview?: boolean }) {
             </div>
             <div>
               <dt>Open operational work</dt>
-              <dd>{number.format(openPurchases + openSales)}</dd>
+              <dd>
+                {number.format(awaitingReceipt + partiallyReceived + openSales)}
+              </dd>
             </div>
           </dl>
           <div className={styles.split}>
@@ -292,15 +293,38 @@ export function OperationsReport({ overview = false }: { overview?: boolean }) {
               <dl className={styles.states}>
                 <div>
                   <dt>
-                    <Link href="/app/purchase-orders">
+                    <Link
+                      href={{
+                        pathname: "/app/purchase-orders",
+                        query: { ...orderScope, status: "SUBMITTED" },
+                      }}
+                    >
                       Purchase orders awaiting receipt
                     </Link>
                   </dt>
-                  <dd>{number.format(openPurchases)}</dd>
+                  <dd>{number.format(awaitingReceipt)}</dd>
                 </div>
                 <div>
                   <dt>
-                    <Link href="/app/sales-orders">
+                    <Link
+                      href={{
+                        pathname: "/app/purchase-orders",
+                        query: { ...orderScope, status: "PARTIALLY_RECEIVED" },
+                      }}
+                    >
+                      Partially received purchase orders
+                    </Link>
+                  </dt>
+                  <dd>{number.format(partiallyReceived)}</dd>
+                </div>
+                <div>
+                  <dt>
+                    <Link
+                      href={{
+                        pathname: "/app/sales-orders",
+                        query: { ...orderScope, status: "RESERVED" },
+                      }}
+                    >
                       Reserved sales orders awaiting fulfillment
                     </Link>
                   </dt>

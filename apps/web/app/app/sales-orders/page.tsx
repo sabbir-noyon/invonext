@@ -1,8 +1,10 @@
 "use client";
 
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import { Pagination } from "../pagination";
+import { orderLinkFilters } from "../order-link-filters";
 import { useWorkspace } from "../portal-session";
 import { displayDate } from "../purchase-orders/order-data";
 import { ReferencePicker, type Reference } from "../reference-picker";
@@ -14,12 +16,24 @@ import {
 } from "./sales-data";
 
 export default function SalesOrdersPage() {
+  const params = useSearchParams();
+  const initial = orderLinkFilters(params, salesStatuses);
+  return <SalesOrders key={params.toString()} initial={initial} />;
+}
+
+function SalesOrders({
+  initial,
+}: {
+  initial: ReturnType<typeof orderLinkFilters>;
+}) {
   const { expire, session } = useWorkspace();
-  const [warehouse, setWarehouse] = useState<Reference | null>(null);
+  const [warehouse, setWarehouse] = useState<Reference | null>(
+    initial.warehouse,
+  );
   const [filters, setFilters] = useState({
     q: "",
-    status: "all",
-    warehouseId: "",
+    status: initial.status,
+    warehouseId: initial.warehouse?.id ?? "",
     page: 1,
   });
   const query = new URLSearchParams({
@@ -66,7 +80,7 @@ export default function SalesOrdersPage() {
             </label>
             <label>
               Status
-              <select name="status">
+              <select name="status" defaultValue={initial.status}>
                 <option value="all">All</option>
                 {Object.entries(salesStatuses).map(([value, label]) => (
                   <option key={value} value={value}>
