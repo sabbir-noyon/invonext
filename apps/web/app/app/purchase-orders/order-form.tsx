@@ -235,7 +235,7 @@ export function OrderForm({
       </div>
       <div role="alert">{problem}</div>
       <div className="portal-actions">
-        <button type="submit" disabled={saving}>
+        <button type="submit" className="primary-action" disabled={saving}>
           {order ? "Save draft" : "Create draft"}
         </button>
         <button type="button" onClick={onClose} disabled={saving}>

@@ -31,6 +31,7 @@ export function OrderDetail({ id }: { id: string }) {
   const canReceive =
     order?.status === "SUBMITTED" || order?.status === "PARTIALLY_RECEIVED";
   const canCancel = draft || order?.status === "SUBMITTED";
+  const quantities = new Intl.NumberFormat();
 
   function complete(message: string) {
     setNotice(message);
@@ -113,6 +114,12 @@ export function OrderDetail({ id }: { id: string }) {
               </div>
             )}
           </dl>
+          {!canWrite && (draft || canReceive) && (
+            <p>
+              View only. Owners, Admins and Inventory Managers can manage
+              purchase orders and receipts.
+            </p>
+          )}
           {canWrite && !editing && !confirming && (draft || canCancel) && (
             <div className="portal-actions">
               {draft && (
@@ -126,6 +133,7 @@ export function OrderDetail({ id }: { id: string }) {
                   </button>
                   <button
                     type="button"
+                    className="primary-action"
                     disabled={pending}
                     onClick={() => void transition("submit")}
                   >
@@ -184,21 +192,26 @@ export function OrderDetail({ id }: { id: string }) {
                   <dl className="detail-facts">
                     <div>
                       <dt>Ordered</dt>
-                      <dd>{line.orderedQuantity}</dd>
+                      <dd>{quantities.format(line.orderedQuantity)}</dd>
                     </div>
                     <div>
                       <dt>Received</dt>
-                      <dd>{line.receivedQuantity}</dd>
+                      <dd>{quantities.format(line.receivedQuantity)}</dd>
                     </div>
                     <div>
                       <dt>Remaining</dt>
-                      <dd>{line.orderedQuantity - line.receivedQuantity}</dd>
+                      <dd>
+                        {quantities.format(
+                          line.orderedQuantity - line.receivedQuantity,
+                        )}
+                      </dd>
                     </div>
                     {line.unitCostMinor !== null && (
                       <div>
                         <dt>Unit cost</dt>
                         <dd>
-                          {line.unitCostMinor} {order.currency} minor units
+                          {quantities.format(line.unitCostMinor)}{" "}
+                          {order.currency} minor units
                         </dd>
                       </div>
                     )}

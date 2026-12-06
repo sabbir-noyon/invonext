@@ -4,13 +4,13 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import { ApiError, messageFor, requestJson } from "../portal-api";
 import {
   defaultFilters,
-  maxPage,
   resources,
   useCollection,
   type CatalogItem,
   type Filters,
   type Resource,
 } from "./catalog-data";
+import { Pagination } from "./pagination";
 import { useWorkspace } from "./portal-session";
 import { ProductPicker } from "./product-picker";
 
@@ -35,6 +35,8 @@ export function CatalogPage({ resource }: { resource: Resource }) {
   const [problem, setProblem] = useState<string>();
   const [notice, setNotice] = useState<string>();
   const editorHeading = useRef<HTMLHeadingElement>(null);
+  const filtersForm = useRef<HTMLFormElement>(null);
+  const openEditorButton = useRef<HTMLButtonElement | null>(null);
   const { data, error, loading, reload } = useCollection(
     resource,
     filters,
@@ -64,6 +66,13 @@ export function CatalogPage({ resource }: { resource: Resource }) {
     setProblem(undefined);
     setNotice(undefined);
     setEditor(nextEditor);
+    if (!nextEditor) openEditorButton.current?.focus();
+  }
+
+  function resetFilters() {
+    filtersForm.current?.reset();
+    setFilters(defaultFilters);
+    reload();
   }
 
   async function save(event: FormEvent<HTMLFormElement>) {
@@ -122,8 +131,24 @@ export function CatalogPage({ resource }: { resource: Resource }) {
 
   return (
     <>
-      <h1>{config.title}</h1>
+      <header>
+        <h1>{config.title}</h1>
+        {canEdit && (
+          <button
+            className="primary-action"
+            type="button"
+            disabled={saving}
+            onClick={(event) => {
+              openEditorButton.current = event.currentTarget;
+              showEditor({ mode: "create" });
+            }}
+          >
+            Add {config.singular}
+          </button>
+        )}
+      </header>
       <form
+        ref={filtersForm}
         className="portal-actions"
         aria-label="Collection filters"
         onSubmit={applyFilters}
@@ -141,19 +166,13 @@ export function CatalogPage({ resource }: { resource: Resource }) {
           </select>
         </label>
         <button type="submit">Apply filters</button>
+        {(filters.q || filters.status !== defaultFilters.status) && (
+          <button type="button" onClick={resetFilters}>
+            Reset filters
+          </button>
+        )}
       </form>
 
-      {canEdit && (
-        <p>
-          <button
-            type="button"
-            disabled={saving}
-            onClick={() => showEditor({ mode: "create" })}
-          >
-            Add {config.singular}
-          </button>
-        </p>
-      )}
       <div role="status">{notice}</div>
       {editor && (
         <section aria-labelledby="record-heading">
@@ -170,6 +189,7 @@ export function CatalogPage({ resource }: { resource: Resource }) {
                 : `${editor.mode}:${editor.item.id}`
             }
             method="post"
+            aria-labelledby="record-heading"
             onSubmit={save}
           >
             {editor.mode === "archive" ? (
@@ -241,7 +261,13 @@ export function CatalogPage({ resource }: { resource: Resource }) {
             )}
             <div role="alert">{problem}</div>
             <div className="portal-actions">
-              <button type="submit" disabled={saving}>
+              <button
+                type="submit"
+                disabled={saving}
+                className={
+                  editor.mode === "archive" ? undefined : "primary-action"
+                }
+              >
                 {editor.mode === "archive" ? "Confirm archive" : "Save"}
               </button>
               <button
@@ -270,18 +296,35 @@ export function CatalogPage({ resource }: { resource: Resource }) {
         {data && (
           <>
             {data.items.length === 0 ? (
-              <p role="status">No matching records.</p>
+              <p role="status">
+                {filters.q || filters.status !== defaultFilters.status
+                  ? "No matching records."
+                  : `No active ${config.title.toLowerCase()}.`}
+              </p>
             ) : (
               <ul className="record-list" aria-label={config.title}>
                 {data.items.map((item) => (
                   <li key={item.id}>
                     <div>
                       <strong>{item.name}</strong>
-                      {item.code && <p>{item.code}</p>}
-                      {optional && item[optional.field] && (
-                        <p>{item[optional.field]}</p>
-                      )}
-                      <p>{item.archivedAt ? "Archived" : "Active"}</p>
+                      <dl className="detail-facts">
+                        {item.code && (
+                          <div>
+                            <dt>SKU code</dt>
+                            <dd>{item.code}</dd>
+                          </div>
+                        )}
+                        {optional && item[optional.field] && (
+                          <div>
+                            <dt>{optional.label}</dt>
+                            <dd>{item[optional.field]}</dd>
+                          </div>
+                        )}
+                        <div>
+                          <dt>Status</dt>
+                          <dd>{item.archivedAt ? "Archived" : "Active"}</dd>
+                        </div>
+                      </dl>
                     </div>
                     {canEdit && !item.archivedAt && (
                       <div className="portal-actions">
@@ -289,7 +332,10 @@ export function CatalogPage({ resource }: { resource: Resource }) {
                           type="button"
                           disabled={saving}
                           aria-label={`Edit ${item.name}`}
-                          onClick={() => showEditor({ mode: "edit", item })}
+                          onClick={(event) => {
+                            openEditorButton.current = event.currentTarget;
+                            showEditor({ mode: "edit", item });
+                          }}
                         >
                           Edit
                         </button>
@@ -297,7 +343,10 @@ export function CatalogPage({ resource }: { resource: Resource }) {
                           type="button"
                           disabled={saving}
                           aria-label={`Archive ${item.name}`}
-                          onClick={() => showEditor({ mode: "archive", item })}
+                          onClick={(event) => {
+                            openEditorButton.current = event.currentTarget;
+                            showEditor({ mode: "archive", item });
+                          }}
                         >
                           Archive
                         </button>
@@ -307,32 +356,11 @@ export function CatalogPage({ resource }: { resource: Resource }) {
                 ))}
               </ul>
             )}
-            <div className="portal-actions" aria-label="Result pages">
-              <button
-                type="button"
-                disabled={filters.page <= 1}
-                onClick={() =>
-                  setFilters({ ...filters, page: filters.page - 1 })
-                }
-              >
-                Previous page
-              </button>
-              <span>
-                Page {data.page} · {data.total}{" "}
-                {data.total === 1 ? "record" : "records"}
-              </span>
-              <button
-                type="button"
-                disabled={
-                  data.page >= maxPage || data.limit * data.page >= data.total
-                }
-                onClick={() =>
-                  setFilters({ ...filters, page: filters.page + 1 })
-                }
-              >
-                Next page
-              </button>
-            </div>
+            <Pagination
+              data={data}
+              label="Result pages"
+              onPage={(page) => setFilters({ ...filters, page })}
+            />
           </>
         )}
       </section>
