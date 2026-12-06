@@ -32,8 +32,8 @@ jobs:
       - run: npm test
       - name: Prepare disposable local environment
         run: cp .env.example .env
-      - run: docker compose config --quiet
-      - run: docker compose up -d --wait --wait-timeout 90
+      - run: docker compose -p invonext-p02-gate-a config --quiet
+      - run: docker compose -p invonext-p02-gate-a up -d --wait --wait-timeout 90
       - run: npm run db:migrate
       - name: Verify service readiness and queue processing
         shell: bash
@@ -64,4 +64,4 @@ jobs:
       - name: Stop isolated services
         if: always()
         run: |
-          if [ -f .env ]; then docker compose stop; fi
+          if [ -f .env ]; then docker compose -p invonext-p02-gate-a stop --timeout 45; fi

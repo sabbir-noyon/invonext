@@ -22,10 +22,7 @@ const execute = promisify(execFile);
 const root = fileURLToPath(new URL("../../../../", import.meta.url));
 const base = "http://127.0.0.1:3321/api/v1";
 const origin = "http://127.0.0.1:3320";
-const project =
-  process.env.GITHUB_ACTIONS === "true"
-    ? "invonext-p02"
-    : "invonext-p02-gate-a";
+const project = "invonext-p02-gate-a";
 const context =
   process.platform === "win32" ? ["--context", "desktop-linux"] : [];
 const compose = [
