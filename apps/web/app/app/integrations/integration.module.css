@@ -66,6 +66,9 @@
 .table th {
   white-space: nowrap;
 }
+.statusColumn {
+  min-inline-size: 6.25rem;
+}
 .attemptTable {
   /* Reserve room for the status while the region handles narrow viewports. */
   min-width: 39rem;

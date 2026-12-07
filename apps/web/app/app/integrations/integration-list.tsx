@@ -184,7 +184,9 @@ export function IntegrationList({
                         <th scope="col">
                           {isConnectors ? "Connector" : "Event ID"}
                         </th>
-                        <th scope="col">Status</th>
+                        <th scope="col" className={styles.statusColumn}>
+                          Status
+                        </th>
                         <th scope="col">
                           {isConnectors ? "Warehouse" : "Connector"}
                         </th>
@@ -201,7 +203,7 @@ export function IntegrationList({
                         "active" in item ? (
                           <tr key={item.id}>
                             <th scope="row">{item.name}</th>
-                            <td>
+                            <td className={styles.statusColumn}>
                               <span
                                 className="status-pill"
                                 data-tone={item.active ? "success" : "neutral"}
@@ -236,7 +238,7 @@ export function IntegrationList({
                                 {item.externalEventId}
                               </Link>
                             </th>
-                            <td>
+                            <td className={styles.statusColumn}>
                               <span
                                 className="status-pill"
                                 data-tone={eventTones[item.status]}

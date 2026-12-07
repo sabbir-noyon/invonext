@@ -40,7 +40,7 @@ export function AppearanceControl() {
   if (!context) throw new Error("Appearance context is missing.");
 
   return (
-    <label>
+    <label className="appearance-control">
       Appearance
       <select
         value={context.appearance}
