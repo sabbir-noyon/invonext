@@ -105,7 +105,9 @@ function SalesOrders({
             includeArchived
             compact
           />
-          <button type="submit">Apply filters</button>
+          <div className={styles.filterActions}>
+            <button type="submit">Apply filters</button>
+          </div>
         </form>
         {loading && <p role="status">Loading sales orders…</p>}
         {error && (

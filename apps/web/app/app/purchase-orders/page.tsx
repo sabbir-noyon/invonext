@@ -136,20 +136,27 @@ function PurchaseOrders({
             includeArchived
             compact
           />
-          <button type="submit">Apply filters</button>
-          {(filters.q || filters.warehouseId || filters.status !== "all") && (
-            <button
-              type="button"
-              onClick={() => {
-                setWarehouse(null);
-                setFilters({ q: "", status: "all", warehouseId: "", page: 1 });
-                setFilterFormRevision((revision) => revision + 1);
-                reload();
-              }}
-            >
-              Reset filters
-            </button>
-          )}
+          <div className={styles.filterActions}>
+            <button type="submit">Apply filters</button>
+            {(filters.q || filters.warehouseId || filters.status !== "all") && (
+              <button
+                type="button"
+                onClick={() => {
+                  setWarehouse(null);
+                  setFilters({
+                    q: "",
+                    status: "all",
+                    warehouseId: "",
+                    page: 1,
+                  });
+                  setFilterFormRevision((revision) => revision + 1);
+                  reload();
+                }}
+              >
+                Reset filters
+              </button>
+            )}
+          </div>
         </form>
         {loading && <p role="status">Loading purchase orders…</p>}
         {error && (
