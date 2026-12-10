@@ -101,6 +101,14 @@ export function inventoryFindings(row: InventoryEvidence, now: Date) {
       { reservationId: row.invalidReservationId },
     );
   }
+  if (row.missingReservationLineId) {
+    add(
+      "RESERVATION_MISSING",
+      "A reserved or fulfilled sales line has no matching allocation record.",
+      "Compare the sales order lifecycle and stock movements with the original order line.",
+      { salesOrderLineId: row.missingReservationLineId },
+    );
+  }
   if (row.missingAdjustmentId) {
     add(
       "ADJUSTMENT_MOVEMENT_MISSING",

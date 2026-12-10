@@ -11,6 +11,7 @@ export type InventoryEvidence = InventoryKey & {
   invalidMovementId: string | null;
   missingReceiptLineId: string | null;
   invalidReservationId: string | null;
+  missingReservationLineId: string | null;
   missingAdjustmentId: string | null;
 };
 
@@ -57,6 +58,19 @@ export function inventoryPageStatement(
         (SELECT DISTINCT warehouse_id, sku_id FROM stock_adjustments
          WHERE organization_id = (SELECT org FROM scope) ${after}
          ORDER BY warehouse_id, sku_id LIMIT ${limit})
+        UNION
+        (SELECT DISTINCT warehouse_id, sku_id
+         FROM (
+           SELECT o.warehouse_id, l.sku_id
+           FROM sales_orders o
+           JOIN sales_order_lines l ON (l.organization_id,l.sales_order_id) = (o.organization_id,o.id)
+           WHERE o.organization_id = (SELECT org FROM scope)
+             AND o.status IN ('RESERVED','FULFILLED')
+             AND NOT EXISTS (SELECT 1 FROM sales_reservations r
+               WHERE (r.organization_id,r.sales_order_id,r.sales_order_line_id) = (o.organization_id,o.id,l.id))
+         ) missing_lines
+         WHERE TRUE ${after}
+         ORDER BY warehouse_id, sku_id LIMIT ${limit})
       ) candidates ORDER BY warehouse_id, sku_id LIMIT ${limit}
     )
     SELECT p.warehouse_id AS "warehouseId", p.sku_id AS "skuId",
@@ -64,6 +78,7 @@ export function inventoryPageStatement(
       (b.on_hand::bigint - b.reserved::bigint)::text AS available,
       ledger.quantity AS ledger, reservations.quantity AS allocated,
       ledger.invalid AS "invalidMovementId", reservations.invalid AS "invalidReservationId",
+      missing_reservation.id AS "missingReservationLineId",
       missing_receipt.id AS "missingReceiptLineId", missing_adjustment.id AS "missingAdjustmentId"
     FROM pairs p CROSS JOIN scope s
     LEFT JOIN stock_balances b ON (b.organization_id,b.warehouse_id,b.sku_id) = (s.org,p.warehouse_id,p.sku_id)
@@ -102,6 +117,15 @@ export function inventoryPageStatement(
         AND m.type = 'FULFILLMENT'
       WHERE (r.organization_id,r.warehouse_id,r.sku_id) = (s.org,p.warehouse_id,p.sku_id)
     ) reservations
+    LEFT JOIN LATERAL (
+      SELECT l.id FROM sales_orders o
+      JOIN sales_order_lines l ON (l.organization_id,l.sales_order_id) = (o.organization_id,o.id)
+      WHERE (o.organization_id,o.warehouse_id,l.sku_id) = (s.org,p.warehouse_id,p.sku_id)
+        AND o.status IN ('RESERVED','FULFILLED')
+        AND NOT EXISTS (SELECT 1 FROM sales_reservations r
+          WHERE (r.organization_id,r.sales_order_id,r.sales_order_line_id) = (s.org,o.id,l.id))
+      ORDER BY l.id LIMIT 1
+    ) missing_reservation ON TRUE
     LEFT JOIN LATERAL (
       SELECT r.id FROM goods_receipt_lines r
       WHERE (r.organization_id,r.warehouse_id,r.sku_id) = (s.org,p.warehouse_id,p.sku_id)

@@ -171,6 +171,7 @@ export class ReconciliationController {
     requireRead(principal, options.scope);
     return this.db.$transaction(
       async (tx) => {
+        await tx.$executeRaw`SET LOCAL statement_timeout = '2500ms'`;
         const [{ checkedAt }] = await tx.$queryRaw<{ checkedAt: Date }[]>`
         SELECT transaction_timestamp() AS "checkedAt"
       `;
@@ -225,6 +226,7 @@ export class ReconciliationController {
     requireRead(principal, "integration");
     return this.db.$transaction(
       async (tx) => {
+        await tx.$executeRaw`SET LOCAL statement_timeout = '2500ms'`;
         const [{ checkedAt }] = await tx.$queryRaw<{ checkedAt: Date }[]>`
         SELECT transaction_timestamp() AS "checkedAt"
       `;
