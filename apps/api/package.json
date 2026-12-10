@@ -11,6 +11,7 @@
     "verify:phase-two": "node --env-file-if-exists=../../.env --test dist/verification/phase-two.js",
     "verify:phase-three": "node --env-file-if-exists=../../.env --test dist/verification/phase-three.js",
     "verify:phase-four": "node --env-file-if-exists=../../.env --test dist/verification/phase-four.js",
+    "verify:phase-five": "node --env-file-if-exists=../../.env --test dist/verification/phase-five.js",
     "verify:gate-a": "node --env-file-if-exists=../../.env --test dist/verification/gate-a.js",
     "typecheck": "tsc --noEmit",
     "build": "tsc -p tsconfig.build.json",

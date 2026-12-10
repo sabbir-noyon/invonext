@@ -45,7 +45,7 @@ type Observations = {
 const api = "http://127.0.0.1:3321/api/v1";
 const fixtureKind = "PROCESS" as const;
 
-function launch(
+export function launch(
   filename: "partner-simulator.js" | "worker.js",
   args: string[],
   extraEnv: NodeJS.ProcessEnv = {},
@@ -86,7 +86,7 @@ async function bounded<T>(
   ]);
 }
 
-async function stopChild(target: Managed) {
+export async function stopChild(target: Managed) {
   const { child } = target;
   if (child.pid && child.exitCode === null && child.signalCode === null) {
     child.kill("SIGKILL");
@@ -94,7 +94,7 @@ async function stopChild(target: Managed) {
   return bounded(target.exited, "Child exit", 8_000);
 }
 
-async function interrupt(target: Managed, label: string) {
+export async function interrupt(target: Managed, label: string) {
   const { child } = target;
   assert.ok(
     child.pid && child.exitCode === null && child.signalCode === null,
@@ -115,7 +115,7 @@ async function interrupt(target: Managed, label: string) {
   );
 }
 
-async function until<T>(
+export async function until<T>(
   label: string,
   read: () => Promise<T | undefined>,
   milliseconds = 44_000,
@@ -129,22 +129,22 @@ async function until<T>(
   throw new Error(label + " was not observed.");
 }
 
-function eventKey(label: string) {
+export function eventKey(label: string) {
   return label + "-" + randomUUID();
 }
 
-function scope(a: PipelineFixture) {
+export function scope(a: PipelineFixture) {
   return { organizationId: a.organizationId, connectorId: a.id };
 }
 
-function partnerEnv(a: PipelineFixture) {
+export function partnerEnv(a: PipelineFixture) {
   return {
     PARTNER_CONNECTOR_ID: a.id,
     PARTNER_CONNECTOR_SECRET: a.secret.toString("base64url"),
   };
 }
 
-async function observe(a: PipelineFixture): Promise<Observations> {
+export async function observe(a: PipelineFixture): Promise<Observations> {
   const result = await fetch(acknowledgementUrl + "/observations", {
     headers: {
       "X-InvoNext-Connector-Id": a.id,
@@ -165,7 +165,7 @@ async function observe(a: PipelineFixture): Promise<Observations> {
   return result.json() as Promise<Observations>;
 }
 
-async function send(
+export async function send(
   a: PipelineFixture,
   externalEventId: string,
   order: PartnerOrder,
@@ -206,7 +206,7 @@ async function order(db: Database, a: PipelineFixture, inboundEventId: string) {
   return orderRef.salesOrderId;
 }
 
-function outbox(
+export function outbox(
   db: Database,
   a: PipelineFixture,
   inboundEventId: string,
@@ -217,7 +217,7 @@ function outbox(
   });
 }
 
-async function settled(
+export async function settled(
   db: Database,
   a: PipelineFixture,
   eventId: string,
@@ -248,7 +248,7 @@ async function settled(
   return { event, result };
 }
 
-async function stock(
+export async function stock(
   db: Database,
   a: PipelineFixture,
   sku: keyof PipelineFixture["skuIds"],
