@@ -25,12 +25,15 @@ import {
   isJsonContentType,
   maxPartnerBodyBytes,
 } from "./integrations/contract.js";
+import { requestDiagnostics } from "./integrations/diagnostics.js";
 import { WebhookController } from "./integrations/webhook.js";
+import { IntegrationRecoveryController } from "./integrations/recovery.js";
 import { IntegrationVisibilityController } from "./integrations/visibility.js";
 import { InventoryModule } from "./inventory/index.js";
 import { MutationOriginGuard } from "./mutation-origin.guard.js";
 import { OperationsController } from "./operations.controller.js";
 import { PurchaseModule } from "./purchasing/index.js";
+import { ReconciliationController } from "./reconciliation/reconciliation.controller.js";
 import { SalesModule } from "./sales/index.js";
 
 @Module({})
@@ -51,6 +54,8 @@ class ApiModule {
         HealthController,
         WebhookController,
         IntegrationVisibilityController,
+        IntegrationRecoveryController,
+        ReconciliationController,
         OperationsController,
       ],
       providers: [HealthService, { provide: apiConfig, useValue: config }],
@@ -79,6 +84,7 @@ async function bootstrap(): Promise<void> {
       response.setHeader("Cache-Control", "no-store");
       next();
     });
+    app.use(requestDiagnostics);
     app.useBodyParser("raw", {
       limit: maxPartnerBodyBytes,
       inflate: false,
