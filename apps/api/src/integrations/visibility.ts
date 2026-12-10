@@ -33,6 +33,7 @@ import {
   maxSearchLength,
   receiptHistoryOptions,
 } from "../inventory/input.js";
+import { canManageIntegrations, recoveryEligibility } from "./recovery.js";
 
 const connectorStatuses = ["active", "inactive"] as const;
 const eventStatuses = [
@@ -86,16 +87,25 @@ const outboxFields = {
   id: true,
   kind: true,
   attempts: true,
+  generation: true,
+  deliveryUncertain: true,
+  lastError: true,
   createdAt: true,
   availableAt: true,
   completedAt: true,
   failedAt: true,
+  recoveries: {
+    select: { id: true, generation: true, createdAt: true },
+    take: 1,
+  },
 } as const;
 
 const attemptFields = {
   id: true,
   outboxEventId: true,
   number: true,
+  generation: true,
+  deliveryUncertain: true,
   status: true,
   code: true,
   createdAt: true,
@@ -123,12 +133,12 @@ function listOptions<Status extends string>(
   }
   const query = value as Record<string, unknown>;
   const allowed = ["page", "limit", "q", "status"];
-  if (allowConnector) allowed.push("connectorId");
+  if (allowConnector) allowed.push("connectorId", "operation");
   if (Object.keys(query).some((name) => !allowed.includes(name))) {
     throw new BadRequestException("Invalid integration filters.");
   }
 
-  const { q, status, connectorId } = query;
+  const { q, status, connectorId, operation } = query;
   if (
     q !== undefined &&
     (typeof q !== "string" ||
@@ -141,10 +151,17 @@ function listOptions<Status extends string>(
   if (status !== undefined && status !== "all" && !selectedStatus) {
     throw new BadRequestException("Invalid integration status.");
   }
+  if (
+    operation !== undefined &&
+    operation !== "failed" &&
+    operation !== "uncertain"
+  )
+    throw new BadRequestException("Invalid operation filter.");
   return {
     ...receiptHistoryOptions({ page: query.page, limit: query.limit }),
     q: q?.trim(),
     status: selectedStatus,
+    operation,
     connectorId:
       connectorId === undefined
         ? undefined
@@ -251,6 +268,11 @@ export class IntegrationVisibilityController {
     required: false,
     schema: { type: "string", format: "uuid" },
   })
+  @ApiQuery({
+    name: "operation",
+    required: false,
+    enum: ["failed", "uncertain"],
+  })
   @ApiBadRequestResponse({ description: "Invalid event list parameters." })
   @ApiOkResponse({
     description: "A bounded page of organization events and public outcomes.",
@@ -260,7 +282,7 @@ export class IntegrationVisibilityController {
     @Query() query: unknown,
   ) {
     assertIntegrationRead(principal);
-    const { page, limit, q, status, connectorId } = listOptions(
+    const { page, limit, q, status, connectorId, operation } = listOptions(
       query,
       eventStatuses,
       true,
@@ -272,6 +294,14 @@ export class IntegrationVisibilityController {
       organizationId: principal.organizationId,
       connectorId,
       status,
+      outboxEvents: operation
+        ? {
+            some:
+              operation === "failed"
+                ? { failedAt: { not: null } }
+                : { deliveryUncertain: true },
+          }
+        : undefined,
       OR: matchingText
         ? [{ externalEventId: matchingText }, { externalOrderId: matchingText }]
         : undefined,
@@ -308,7 +338,10 @@ export class IntegrationVisibilityController {
     const organizationId = principal.organizationId;
     const event = await this.database.inboundEvent.findFirst({
       where: { id: resourceId(id).toLowerCase(), organizationId },
-      select: eventFields,
+      select: {
+        ...eventFields,
+        connector: { select: { id: true, name: true, active: true } },
+      },
     });
     if (!event) throw new NotFoundException("Integration event was not found.");
 
@@ -359,7 +392,22 @@ export class IntegrationVisibilityController {
     return {
       ...publicEvent(event),
       externalOrderReference,
-      outbox,
+      outbox: outbox.map((operation) => {
+        const eligibility = recoveryEligibility(
+          operation,
+          event.status,
+          event.connector.active,
+        );
+        const { lastError, recoveries, ...publicOperation } = operation;
+        return {
+          ...publicOperation,
+          lastError: safeCode(lastError, attemptCodes),
+          recoveryEligibility: eligibility,
+          canRecover:
+            eligibility === "ELIGIBLE" && canManageIntegrations(principal),
+          recoveryHistory: recoveries,
+        };
+      }),
       attempts,
       attemptHistoryTruncated: attemptRecords.length > attempts.length,
     };
