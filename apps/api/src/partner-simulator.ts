@@ -20,15 +20,28 @@ import {
   signAcknowledgement,
   signWebhook,
 } from "./integrations/contract.js";
+import {
+  acknowledgedLimit,
+  readSimulatorReceipts,
+  saveSimulatorReceipt,
+  signAcknowledgementLookup,
+} from "./partner-simulator-state.js";
 
 const ackPath = new URL(acknowledgementUrl).pathname;
 const observationsPath = ackPath + "/observations";
+const lookupPath = ackPath + "/lookup";
 const acceptedResponseCodes = [
   200, 307, 400, 401, 403, 409, 422, 429, 500, 502, 503, 504,
 ] as const;
+const responseFaults = [
+  "timeout",
+  "accepted-timeout",
+  "dropped-response",
+  "wrong-id",
+  "wrong-body-id",
+] as const;
 type Outcome =
-  (typeof acceptedResponseCodes)[number] | "timeout" | "accepted-timeout";
-const acknowledgedLimit = 1000;
+  (typeof acceptedResponseCodes)[number] | (typeof responseFaults)[number];
 
 function config() {
   const connectorId = normalizePartnerUuid(process.env.PARTNER_CONNECTOR_ID);
@@ -51,8 +64,9 @@ function configuredOutcomes(): Outcome[] {
     const code = acceptedResponseCodes.find(
       (status) => String(status) === text,
     );
-    if (text === "timeout" || text === "accepted-timeout") {
-      return text;
+    const fault = responseFaults.find((candidate) => candidate === text);
+    if (fault !== undefined) {
+      return fault;
     }
     if (code === undefined) {
       throw new Error(
@@ -106,6 +120,11 @@ async function readBody(request: IncomingMessage): Promise<Buffer> {
 function serve(): void {
   const { connectorId, secret } = config();
   const responses = configuredOutcomes();
+  const statePath = process.env.PARTNER_ACK_STATE_FILE;
+  const retryAfter = process.env.PARTNER_ACK_RETRY_AFTER;
+  if (retryAfter !== undefined && !/^[\x20-\x7e]{1,128}$/.test(retryAfter)) {
+    throw new Error("Invalid Retry-After configuration.");
+  }
   const observed = {
     attempts: 0,
     accepted: 0,
@@ -113,15 +132,15 @@ function serve(): void {
     rejected: 0,
     outcomes: {} as Record<string, number>,
   };
-  const receipts = new Map<string, string>();
+  let receipts = new Map<string, string>();
   let sequenceIndex = 0;
 
-  function authenticate(request: IncomingMessage, raw: Buffer) {
+  function authenticate(request: IncomingMessage, expectedSignature: string) {
     return (
       normalizePartnerUuid(request.headers["x-invonext-connector-id"]) ===
         connectorId &&
       matchesPartnerSignature(
-        signAcknowledgement(secret, connectorId, raw),
+        expectedSignature,
         request.headers["x-invonext-signature"],
       )
     );
@@ -130,6 +149,45 @@ function serve(): void {
   function count(outcome: Outcome) {
     observed.outcomes[String(outcome)] =
       (observed.outcomes[String(outcome)] ?? 0) + 1;
+  }
+
+  function lookup(
+    request: IncomingMessage,
+    response: ServerResponse,
+    raw: Buffer,
+  ) {
+    if (
+      !authenticate(
+        request,
+        signAcknowledgementLookup(secret, connectorId, raw),
+      )
+    ) {
+      return sendJson(response, 401, { error: "Unauthorized." });
+    }
+    let id: string | undefined;
+    try {
+      const body = readPartnerJson(raw);
+      if (
+        body &&
+        typeof body === "object" &&
+        "id" in body &&
+        Object.keys(body).length === 1
+      ) {
+        id = normalizePartnerUuid(body.id);
+      }
+    } catch {
+      // Respond uniformly to malformed lookup requests.
+    }
+    if (!id) {
+      return sendJson(response, 400, {
+        error: "Invalid acknowledgement identity.",
+      });
+    }
+    const fingerprint = receipts.get(id);
+    if (fingerprint === undefined) {
+      return sendJson(response, 404, { id, status: "unknown" });
+    }
+    return sendJson(response, 200, { id, status: "accepted", fingerprint });
   }
 
   async function handle(request: IncomingMessage, response: ServerResponse) {
@@ -142,11 +200,17 @@ function serve(): void {
     }
     if (request.method === "GET" && request.url === observationsPath) {
       request.resume();
-      return authenticate(request, Buffer.alloc(0))
+      return authenticate(
+        request,
+        signAcknowledgement(secret, connectorId, Buffer.alloc(0)),
+      )
         ? sendJson(response, 200, observed)
         : sendJson(response, 401, { error: "Unauthorized." });
     }
-    if (request.method !== "POST" || request.url !== ackPath) {
+    if (
+      request.method !== "POST" ||
+      (request.url !== ackPath && request.url !== lookupPath)
+    ) {
       request.resume();
       return sendJson(response, 404, { error: "Not found." });
     }
@@ -170,7 +234,10 @@ function serve(): void {
         error: "Invalid acknowledgement body.",
       });
     }
-    if (!authenticate(request, raw)) {
+    if (request.url === lookupPath) {
+      return lookup(request, response, raw);
+    }
+    if (!authenticate(request, signAcknowledgement(secret, connectorId, raw))) {
       observed.rejected += 1;
       return sendJson(response, 401, { error: "Unauthorized." });
     }
@@ -196,8 +263,14 @@ function serve(): void {
       }
       observed.duplicates += 1;
       count(200);
-      response.setHeader("X-InvoNext-Acknowledgement-Id", id);
-      return sendJson(response, 200, { id, status: "accepted" });
+      return sendJson(
+        response,
+        200,
+        { id, status: "accepted" },
+        {
+          "X-InvoNext-Acknowledgement-Id": id,
+        },
+      );
     }
 
     const outcome = responses[Math.min(sequenceIndex, responses.length - 1)];
@@ -218,11 +291,18 @@ function serve(): void {
         },
       );
     }
-    if (outcome !== 200 && outcome !== "accepted-timeout") {
+    if (typeof outcome === "number" && outcome !== 200) {
       count(outcome);
-      return sendJson(response, outcome, {
-        error: "Partner declined the attempt.",
-      });
+      const headers =
+        retryAfter !== undefined && (outcome === 429 || outcome === 503)
+          ? { "Retry-After": retryAfter }
+          : undefined;
+      return sendJson(
+        response,
+        outcome,
+        { error: "Partner declined the attempt." },
+        headers,
+      );
     }
     if (receipts.size >= acknowledgedLimit) {
       count(503);
@@ -231,14 +311,35 @@ function serve(): void {
       });
     }
 
+    if (statePath !== undefined) {
+      saveSimulatorReceipt(statePath, connectorId, receipts, id, fingerprint);
+    }
     receipts.set(id, fingerprint);
     observed.accepted += 1;
     count(outcome);
     if (outcome === "accepted-timeout") {
       await delay(7_000, undefined, { ref: false });
     }
-    response.setHeader("X-InvoNext-Acknowledgement-Id", id);
-    sendJson(response, 200, { id, status: "accepted" });
+    if (outcome === "dropped-response") {
+      response.destroy();
+      return;
+    }
+    const differentId = (id.startsWith("0") ? "1" : "0") + id.slice(1);
+    sendJson(
+      response,
+      200,
+      {
+        id:
+          outcome === "wrong-id" || outcome === "wrong-body-id"
+            ? differentId
+            : id,
+        status: "accepted",
+      },
+      {
+        "X-InvoNext-Acknowledgement-Id":
+          outcome === "wrong-id" ? differentId : id,
+      },
+    );
   }
 
   const server = createServer(
@@ -259,6 +360,16 @@ function serve(): void {
     process.exitCode = 1;
   });
   server.listen(3322, "127.0.0.1", () => {
+    try {
+      if (statePath !== undefined) {
+        receipts = readSimulatorReceipts(statePath, connectorId);
+      }
+    } catch {
+      console.error("Partner simulator receipt state could not be opened.");
+      process.exitCode = 1;
+      server.close();
+      return;
+    }
     console.log("Partner simulator listening on 127.0.0.1:3322.");
   });
   const stop = () => server.close();
