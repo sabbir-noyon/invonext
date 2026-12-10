@@ -112,7 +112,7 @@ Use **Sales orders** to create a draft with one fulfillment warehouse, then rese
 
 ## Partner integrations
 
-The local partner simulator sends signed external orders and receives authenticated acknowledgements through real HTTP. Use **Integrations** to follow a durable inbound receipt, its linked sales order, and delivery attempts. See the [partner protocol and local setup](docs/architecture/0005-partner-integration.md).
+The local partner simulator sends signed external orders and receives authenticated acknowledgements through real HTTP. Use **Integrations** to inspect inbound receipts, linked sales orders, delivery attempts and operational health. Owners and admins can investigate discrepancies and schedule one recovery cycle for eligible technical failures. See the [partner protocol and local setup](docs/architecture/0005-partner-integration.md) and the [recovery and reconciliation runbook](docs/architecture/0007-integration-recovery.md).
 
 ## Operations and administration
 
@@ -123,10 +123,13 @@ For local worker and recovery verification, use a separate checkout with an igno
 ```powershell
 docker compose -p invonext-p02-gate-a up -d --wait postgres redis
 npm.cmd run db:migrate
-# Build and start the API with a fresh local INTEGRATION_KEY.
+# Build and start the API. Use an independent API process for each suite.
 npm.cmd run verify:gate-a
+# Restart the API with a fresh local INTEGRATION_KEY.
 npm.cmd run verify:phase-four
+# Restart the API with a fresh local INTEGRATION_KEY.
+npm.cmd run verify:phase-five
 docker compose -p invonext-p02-gate-a stop --timeout 45
 ```
 
-The verification commands provision isolated fictional accounts and business data. Run the Phase 4 suite without another worker or simulator. Its local guard checks the Compose project, named volumes and port bindings before starting child processes. When set to 1, `P02_SAVE_BROWSER_FIXTURE` writes one local verification login under the ignored npm cache. Keep this file local and remove it after using it. Keep private credentials and any business records out of Git.
+The verification commands provision isolated fictional accounts and business data. Run the Phase 4 and Phase 5 suites without another worker or simulator. Their local guard checks the Compose project, named volumes and port bindings before starting child processes. When set to 1, `P02_SAVE_BROWSER_FIXTURE` for Phase 4 or `P02_SAVE_PHASE_FIVE_BROWSER_FIXTURE` for Phase 5 writes credentials for local browser verification under the ignored npm cache. Retire those accounts and remove the credential files after use. Keep private credentials and any business records out of Git.
