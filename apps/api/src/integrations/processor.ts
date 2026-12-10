@@ -134,11 +134,8 @@ async function importOrder(
       };
 }
 
-export async function processInboundEvent(
-  db: Database,
-  claim: OutboxClaim,
-): Promise<void> {
-  await purchaseTransaction(db, async (tx) => {
+export async function processInboundEvent(db: Database, claim: OutboxClaim) {
+  return purchaseTransaction(db, async (tx) => {
     if (!(await lockOutboxClaim(tx, claim))) return;
     const { organizationId, connectorId, inboundEventId } = claim;
     const eventScope = { organizationId, connectorId, id: inboundEventId };
@@ -202,5 +199,6 @@ export async function processInboundEvent(
       data: { organizationId, connectorId, inboundEventId, kind: "ACK" },
     });
     await completeLockedClaim(tx, claim, { status: "SUCCEEDED" });
+    return final;
   });
 }

@@ -27,6 +27,8 @@ export type OutboxClaim = {
   kind: "PROCESS" | "ACK";
   claimToken: string;
   attempts: number;
+  generation: number;
+  cycleStartAttempt: number;
 };
 
 type OutcomeCode =
@@ -37,28 +39,41 @@ type OutcomeCode =
   | "CONNECTOR_INACTIVE"
   | "ACK_SECRET_UNAVAILABLE";
 
+type FailureDetails = { code: OutcomeCode; deliveryUncertain?: boolean };
+
 export type OutboxResult =
-  { status: "SUCCEEDED" } | { status: "RETRY" | "FAILED"; code: OutcomeCode };
+  | { status: "SUCCEEDED" }
+  | ({ status: "RETRY"; retryAfterMs?: number } & FailureDetails)
+  | ({ status: "FAILED" } & FailureDetails);
 
 function attemptScope({
   id,
   organizationId,
   connectorId,
   attempts,
+  generation,
 }: OutboxClaim) {
   return {
     outboxEventId: id,
     organizationId,
     connectorId,
     number: attempts,
-    status: "STARTED",
+    generation,
+    status: "STARTED" as const,
   };
 }
 
 async function claimDispatches(db: Database): Promise<IntegrationJob[]> {
   return purchaseTransaction(db, async (tx) => {
-    const due = await tx.$queryRaw<{ id: string; attempts: number }[]>`
-      SELECT id, attempts FROM outbox_events
+    const due = await tx.$queryRaw<
+      Pick<
+        OutboxClaim,
+        "id" | "kind" | "attempts" | "generation" | "cycleStartAttempt"
+      >[]
+    >`
+      SELECT id, kind::text AS kind, attempts, generation,
+        cycle_start_attempt AS "cycleStartAttempt"
+      FROM outbox_events
       WHERE completed_at IS NULL AND failed_at IS NULL
         AND available_at <= clock_timestamp()
         AND (lease_until IS NULL OR lease_until <= clock_timestamp())
@@ -67,15 +82,22 @@ async function claimDispatches(db: Database): Promise<IntegrationJob[]> {
       FOR UPDATE SKIP LOCKED
     `;
     const jobs: IntegrationJob[] = [];
-    for (const { id, attempts } of due) {
-      const exhausted = attempts >= maxOutboxAttempts;
+    for (const { id, kind, attempts, generation, cycleStartAttempt } of due) {
+      const exhausted = attempts - cycleStartAttempt >= maxOutboxAttempts;
       const abandoned = await tx.integrationAttempt.updateMany({
-        where: { outboxEventId: id, number: attempts, status: "STARTED" },
+        where: {
+          outboxEventId: id,
+          number: attempts,
+          generation,
+          status: "STARTED",
+        },
         data: {
           status: exhausted ? "FAILED" : "RETRY",
           code: "LEASE_EXPIRED",
+          deliveryUncertain: kind === "ACK",
         },
       });
+      const expiredDelivery = abandoned.count > 0 && kind === "ACK";
       if (exhausted) {
         await tx.outboxEvent.update({
           where: { id },
@@ -84,6 +106,7 @@ async function claimDispatches(db: Database): Promise<IntegrationJob[]> {
             leaseUntil: null,
             claimToken: null,
             lastError: "LEASE_EXPIRED",
+            ...(expiredDelivery && { deliveryUncertain: true }),
           },
         });
       } else {
@@ -94,6 +117,7 @@ async function claimDispatches(db: Database): Promise<IntegrationJob[]> {
             claimToken: dispatchToken,
             leaseUntil: new Date(Date.now() + dispatchLeaseMs),
             ...(abandoned.count > 0 && { lastError: "LEASE_EXPIRED" }),
+            ...(expiredDelivery && { deliveryUncertain: true }),
           },
         });
         jobs.push({ id, dispatchToken });
@@ -185,16 +209,15 @@ export async function startOutboxAttempt(
       WHERE id = ${id}::uuid AND claim_token = ${dispatched}::uuid
         AND lease_until > clock_timestamp()
         AND completed_at IS NULL AND failed_at IS NULL
-        AND attempts < ${maxOutboxAttempts}::integer
+        AND attempts - cycle_start_attempt < ${maxOutboxAttempts}::integer
       RETURNING id, organization_id AS "organizationId", connector_id AS "connectorId",
         inbound_event_id AS "inboundEventId", kind::text AS kind,
-        claim_token AS "claimToken", attempts
+        claim_token AS "claimToken", attempts, generation,
+        cycle_start_attempt AS "cycleStartAttempt"
     `;
     if (!claim) return;
-    const { outboxEventId, organizationId, connectorId, number, status } =
-      attemptScope(claim);
     await tx.integrationAttempt.create({
-      data: { outboxEventId, organizationId, connectorId, number, status },
+      data: attemptScope(claim),
     });
     return claim;
   });
@@ -209,6 +232,7 @@ export async function lockOutboxClaim(
     WHERE id = ${claim.id}::uuid AND claim_token = ${claim.claimToken}::uuid
       AND organization_id = ${claim.organizationId}::uuid
       AND connector_id = ${claim.connectorId}::uuid
+      AND generation = ${claim.generation}::integer
       AND completed_at IS NULL AND failed_at IS NULL
       AND lease_until > clock_timestamp()
     FOR UPDATE
@@ -220,12 +244,22 @@ export async function completeLockedClaim(
   tx: Transaction,
   claim: OutboxClaim,
   result: OutboxResult,
-): Promise<void> {
+) {
+  const cycleAttempt = claim.attempts - claim.cycleStartAttempt;
   const status =
-    result.status === "RETRY" && claim.attempts >= maxOutboxAttempts
+    result.status === "RETRY" && cycleAttempt >= maxOutboxAttempts
       ? "FAILED"
       : result.status;
   const code = result.status === "SUCCEEDED" ? null : result.code;
+  const deliveryUncertain =
+    result.status !== "SUCCEEDED" && result.deliveryUncertain === true;
+  const retryDelayMs =
+    result.status === "RETRY"
+      ? Math.max(
+          1_500 * 2 ** (cycleAttempt - 1) + Math.floor(Math.random() * 250),
+          result.retryAfterMs ?? 0,
+        )
+      : 0;
   const now = new Date();
   const updated = await tx.outboxEvent.updateMany({
     where: {
@@ -233,6 +267,7 @@ export async function completeLockedClaim(
       organizationId: claim.organizationId,
       connectorId: claim.connectorId,
       claimToken: claim.claimToken,
+      generation: claim.generation,
       completedAt: null,
       failedAt: null,
     },
@@ -242,31 +277,28 @@ export async function completeLockedClaim(
       completedAt: status === "SUCCEEDED" ? now : null,
       failedAt: status === "FAILED" ? now : null,
       availableAt:
-        status === "RETRY"
-          ? new Date(
-              now.getTime() +
-                1_500 * 2 ** (claim.attempts - 1) +
-                Math.floor(Math.random() * 250),
-            )
-          : undefined,
+        status === "RETRY" ? new Date(now.getTime() + retryDelayMs) : undefined,
       lastError: code,
+      ...(deliveryUncertain && { deliveryUncertain: true }),
+      ...(status === "SUCCEEDED" && { deliveryUncertain: false }),
     },
   });
   if (updated.count !== 1) throw new Error("Integration claim changed.");
   const attempt = await tx.integrationAttempt.updateMany({
     where: attemptScope(claim),
-    data: { status, code },
+    data: { status, code, deliveryUncertain },
   });
   if (attempt.count !== 1) throw new Error("Integration attempt changed.");
+  return { status, code, deliveryUncertain };
 }
 
 export async function settleOutboxClaim(
   db: Database,
   claim: OutboxClaim,
   result: OutboxResult,
-): Promise<void> {
-  await purchaseTransaction(db, async (tx) => {
+) {
+  return purchaseTransaction(db, async (tx) => {
     if (await lockOutboxClaim(tx, claim))
-      await completeLockedClaim(tx, claim, result);
+      return completeLockedClaim(tx, claim, result);
   });
 }

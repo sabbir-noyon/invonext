@@ -1,29 +1,62 @@
 import type { Database } from "../database.js";
 import {
   acknowledgementUrl,
+  isJsonContentType,
+  maxPartnerBodyBytes,
+  readPartnerJson,
   signAcknowledgement,
   type PartnerAcknowledgement,
 } from "./contract.js";
 import { openConnectorSecret } from "./credentials.js";
+import { classifyAcknowledgement } from "./delivery-policy.js";
+import type { OutboxClaim, OutboxResult } from "./dispatcher.js";
 
-type AcknowledgementClaim = {
-  id: string;
-  organizationId: string;
-  connectorId: string;
-  claimToken: string;
-};
+export type DeliveryResult = { status: "STALE" } | OutboxResult;
 
-export type DeliveryResult =
-  | { status: "SUCCEEDED" | "STALE" }
-  | { status: "RETRY"; code: "ACK_NOT_READY" | "ACK_UNAVAILABLE" }
-  | {
-      status: "FAILED";
-      code: "CONNECTOR_INACTIVE" | "ACK_SECRET_UNAVAILABLE" | "ACK_REJECTED";
-    };
+function connectionRefused(error: unknown): boolean {
+  return (
+    error instanceof Error &&
+    typeof error.cause === "object" &&
+    error.cause !== null &&
+    "code" in error.cause &&
+    error.cause.code === "ECONNREFUSED"
+  );
+}
+
+async function readConfirmation(
+  response: Response,
+  id: string,
+): Promise<unknown> {
+  if (!response.body) return;
+  if (
+    response.status !== 200 ||
+    response.headers.get("x-invonext-acknowledgement-id") !== id ||
+    !isJsonContentType(response.headers.get("content-type")) ||
+    Number(response.headers.get("content-length")) > maxPartnerBodyBytes
+  ) {
+    void response.body.cancel().catch(() => undefined);
+    return;
+  }
+  const reader = response.body.getReader();
+  const chunks: Buffer[] = [];
+  let length = 0;
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) return readPartnerJson(Buffer.concat(chunks, length));
+      length += value.byteLength;
+      if (length > maxPartnerBodyBytes) return;
+      chunks.push(Buffer.from(value));
+    }
+  } finally {
+    void reader.cancel().catch(() => undefined);
+    reader.releaseLock();
+  }
+}
 
 export async function deliverAcknowledgement(
   db: Database,
-  { id, organizationId, connectorId, claimToken }: AcknowledgementClaim,
+  { id, organizationId, connectorId, claimToken, generation }: OutboxClaim,
 ): Promise<DeliveryResult> {
   const row = await db.outboxEvent.findFirst({
     where: {
@@ -31,6 +64,7 @@ export async function deliverAcknowledgement(
       organizationId,
       connectorId,
       claimToken,
+      generation,
       kind: "ACK",
       leaseUntil: { gt: new Date() },
       completedAt: null,
@@ -101,18 +135,16 @@ export async function deliverAcknowledgement(
       redirect: "manual",
       signal: AbortSignal.timeout(3_500),
     });
-    await response.body?.cancel().catch(() => undefined);
-    if (
-      response.status === 200 &&
-      response.headers.get("x-invonext-acknowledgement-id") === id
-    )
-      return { status: "SUCCEEDED" };
-    if (response.ok) return { status: "RETRY", code: "ACK_UNAVAILABLE" };
-    if ([408, 425, 429].includes(response.status) || response.status >= 500) {
-      return { status: "RETRY", code: "ACK_UNAVAILABLE" };
-    }
-    return { status: "FAILED", code: "ACK_REJECTED" };
-  } catch {
-    return { status: "RETRY", code: "ACK_UNAVAILABLE" };
+    return classifyAcknowledgement(
+      response,
+      id,
+      await readConfirmation(response, id),
+    );
+  } catch (error) {
+    return {
+      status: "RETRY",
+      code: "ACK_UNAVAILABLE",
+      deliveryUncertain: !connectionRefused(error),
+    };
   }
 }

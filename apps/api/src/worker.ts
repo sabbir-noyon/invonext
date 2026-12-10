@@ -30,30 +30,57 @@ async function processIntegration(db: Database, data: unknown): Promise<void> {
     claim = await startOutboxAttempt(db, data);
     if (!claim) return;
     if (claim.kind === "PROCESS") {
-      await processInboundEvent(db, claim);
+      const result = await processInboundEvent(db, claim);
+      if (result)
+        logIntegrationOutcome(claim, {
+          status: "SUCCEEDED",
+          businessOutcome: result.status,
+        });
     } else {
       const result = await deliverAcknowledgement(db, claim);
-      if (result.status === "SUCCEEDED") {
-        await settleOutboxClaim(db, claim, { status: "SUCCEEDED" });
-      } else if (result.status === "RETRY" || result.status === "FAILED") {
-        await settleOutboxClaim(db, claim, {
-          status: result.status,
-          code: result.code,
-        });
+      if (result.status !== "STALE") {
+        const settled = await settleOutboxClaim(db, claim, result);
+        if (settled) logIntegrationOutcome(claim, settled);
       }
     }
   } catch {
     if (!claim) throw new Error("Integration attempt could not start.");
     try {
-      await settleOutboxClaim(db, claim, {
+      const settled = await settleOutboxClaim(db, claim, {
         status: "RETRY",
         code: claim.kind === "PROCESS" ? "PROCESS_ERROR" : "ACK_UNAVAILABLE",
+        deliveryUncertain: claim.kind === "ACK",
       });
+      if (settled) logIntegrationOutcome(claim, settled);
     } catch {
       // A later dispatcher pass recovers the expired claim.
       console.error("Integration attempt could not be settled.");
     }
   }
+}
+
+function logIntegrationOutcome(
+  claim: OutboxClaim,
+  result: {
+    status: string;
+    businessOutcome?: string;
+    code?: string | null;
+    deliveryUncertain?: boolean;
+  },
+) {
+  console.info(
+    JSON.stringify({
+      event: "integration.attempt.settled",
+      organizationId: claim.organizationId,
+      connectorId: claim.connectorId,
+      receiptId: claim.inboundEventId,
+      operationId: claim.id,
+      kind: claim.kind,
+      generation: claim.generation,
+      attempt: claim.attempts,
+      ...result,
+    }),
+  );
 }
 
 async function startWorker(): Promise<void> {
