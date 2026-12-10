@@ -19,6 +19,7 @@ import {
   type IntegrationView,
 } from "./integration-data";
 import styles from "./integration.module.css";
+import { IntegrationHealth } from "./integration-health";
 
 export function IntegrationList({
   view,
@@ -27,7 +28,7 @@ export function IntegrationList({
   view: IntegrationView;
   filters: IntegrationFilters;
 }) {
-  const { expire } = useWorkspace();
+  const { expire, session } = useWorkspace();
   const router = useRouter();
   const { connectorId } = filters;
   const isConnectors = view === "connectors";
@@ -38,6 +39,7 @@ export function IntegrationList({
     limit: "10",
   });
   if (connectorId) params.set("connectorId", connectorId);
+  if (filters.operation) params.set("operation", filters.operation);
   const { data, error, loading, reload } = usePortalQuery<
     Paginated<Connector | IntegrationEvent>
   >(`/integrations/${view}?${params}`, expire);
@@ -56,6 +58,7 @@ export function IntegrationList({
         connectorId,
         q: String(values.get("q") ?? ""),
         status: String(values.get("status") ?? ""),
+        operation: String(values.get("operation") ?? ""),
       }),
     );
   }
@@ -76,12 +79,22 @@ export function IntegrationList({
               : "Review received events and their order processing outcomes."}
           </p>
         </div>
-        {isConnectors && (
-          <Link className="primary-action" href="/app/integrations/events">
-            View inbound events
-          </Link>
-        )}
+        <div className="portal-actions">
+          {["OWNER", "ADMIN"].includes(session.role) && (
+            <Link href="/app/reconciliation?scope=integration">
+              Reconcile integrations
+            </Link>
+          )}
+          {isConnectors && (
+            <Link className="primary-action" href="/app/integrations/events">
+              View inbound events
+            </Link>
+          )}
+        </div>
       </header>
+      {isConnectors && ["OWNER", "ADMIN"].includes(session.role) && (
+        <IntegrationHealth />
+      )}
       <section
         className={`workspace-panel ${styles.panel}`}
         aria-labelledby="integration-results"
@@ -90,7 +103,12 @@ export function IntegrationList({
           {isConnectors ? "Connectors" : "Events"}
         </h2>
         <form
-          key={JSON.stringify([connectorId, filters.q, filters.status])}
+          key={JSON.stringify([
+            connectorId,
+            filters.q,
+            filters.status,
+            filters.operation,
+          ])}
           className={`portal-actions workspace-toolbar ${styles.filters}`}
           aria-label={isConnectors ? "Connector filters" : "Event filters"}
           onSubmit={applyFilters}
@@ -117,6 +135,16 @@ export function IntegrationList({
               )}
             </select>
           </label>
+          {!isConnectors && (
+            <label>
+              Operation status
+              <select name="operation" defaultValue={filters.operation ?? ""}>
+                <option value="">All operations</option>
+                <option value="failed">Terminal failure</option>
+                <option value="uncertain">Unconfirmed delivery</option>
+              </select>
+            </label>
+          )}
           <button type="submit">Apply filters</button>
           {connectorId && (
             <Link
@@ -129,7 +157,7 @@ export function IntegrationList({
               Clear connector filter
             </Link>
           )}
-          {(filters.q || filters.status !== "all") && (
+          {(filters.q || filters.status !== "all" || filters.operation) && (
             <Link
               href={integrationUrl(view, {
                 q: "",

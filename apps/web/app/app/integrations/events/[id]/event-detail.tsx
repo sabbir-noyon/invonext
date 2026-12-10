@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { useRef, useState } from "react";
 import { Pagination } from "../../../pagination";
 import { useWorkspace } from "../../../portal-session";
 import { displayDate } from "../../../purchase-orders/order-data";
@@ -16,6 +17,7 @@ import {
   type OutboxEntry,
 } from "../../integration-data";
 import styles from "../../integration.module.css";
+import { RecoveryPanel } from "../../recovery-panel";
 
 const attemptPresentation = {
   STARTED: { label: "Started", tone: "neutral" },
@@ -47,7 +49,8 @@ function taskProgress(
     };
   }
   const latestAttempt = attempts.find(
-    ({ outboxEventId }) => outboxEventId === entry.id,
+    ({ outboxEventId, generation }) =>
+      outboxEventId === entry.id && generation === entry.generation,
   );
   if (latestAttempt?.status === "RETRY") {
     return { label: "Retry scheduled", tone: "warning" };
@@ -101,6 +104,9 @@ function EventSummary({ event }: { event: IntegrationEventDetail }) {
               <EventTime value={acknowledgmentTask.availableAt} />
             </dd>
           )}
+        {acknowledgmentTask?.deliveryUncertain && (
+          <dd className={styles.note}>Delivery unconfirmed</dd>
+        )}
       </div>
       <div>
         <dt>Acknowledgment attempts</dt>
@@ -170,6 +176,8 @@ export function EventDetail({
 }) {
   const router = useRouter();
   const { expire } = useWorkspace();
+  const refreshButton = useRef<HTMLButtonElement>(null);
+  const [recoveryNotice, setRecoveryNotice] = useState(false);
   const {
     data: event,
     error,
@@ -201,6 +209,7 @@ export function EventDetail({
           )}
         </div>
         <button
+          ref={refreshButton}
           type="button"
           aria-disabled={loading}
           onClick={() => {
@@ -210,6 +219,11 @@ export function EventDetail({
           {error ? "Try again" : "Refresh event"}
         </button>
       </header>
+      {recoveryNotice && (
+        <p role="status">
+          Recovery scheduled. Refresh the event to follow the outcome.
+        </p>
+      )}
       {loading && <p role="status">Loading event…</p>}
       {error && (
         <div className={`workspace-panel ${styles.panel}`}>
@@ -219,6 +233,14 @@ export function EventDetail({
       {event && (
         <>
           <EventSummary event={event} />
+          <RecoveryPanel
+            tasks={event.outbox}
+            onRecovery={() => {
+              setRecoveryNotice(true);
+              refreshButton.current?.focus();
+              reload();
+            }}
+          />
           <div className={styles.split}>
             <section
               className={`workspace-panel ${styles.panel}`}
@@ -252,6 +274,7 @@ export function EventDetail({
                           <th scope="col" data-numeric="">
                             Attempt
                           </th>
+                          <th scope="col">Cycle</th>
                           <th scope="col">Result</th>
                           <th scope="col">Result code</th>
                           <th scope="col">Time</th>
@@ -276,6 +299,11 @@ export function EventDetail({
                                   {kind ? outboxLabels[kind] : "Delivery task"}
                                 </th>
                                 <td data-numeric="">{attempt.number}</td>
+                                <td>
+                                  {attempt.generation > 0
+                                    ? "Recovery"
+                                    : "Initial"}
+                                </td>
                                 <td className={styles.attemptResult}>
                                   <span
                                     className="status-pill"
@@ -286,6 +314,11 @@ export function EventDetail({
                                 </td>
                                 <td className={styles.identifier}>
                                   {attempt.code ?? "—"}
+                                  {attempt.deliveryUncertain && (
+                                    <div className={styles.note}>
+                                      Unconfirmed delivery
+                                    </div>
+                                  )}
                                 </td>
                                 <td>
                                   <EventTime value={attempt.createdAt} />

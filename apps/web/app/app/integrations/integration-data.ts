@@ -20,6 +20,7 @@ export type IntegrationFilters = {
   status: string;
   page: number;
   connectorId?: string;
+  operation?: "failed" | "uncertain";
 };
 export type IntegrationSearch = Record<string, string | string[] | undefined>;
 
@@ -41,10 +42,15 @@ export function readIntegrationFilters(
   const statuses = view === "connectors" ? connectorLabels : eventLabels;
   const status = first(search.status);
   const connectorId = view === "events" ? first(search.connectorId) : undefined;
+  const operation = view === "events" ? first(search.operation) : undefined;
   return {
     q: (first(search.q) ?? "").replaceAll("\u0000", "").trim().slice(0, 100),
     status: status && Object.hasOwn(statuses, status) ? status : "all",
     page: readIntegrationPage(search.page),
+    operation:
+      operation === "failed" || operation === "uncertain"
+        ? operation
+        : undefined,
     connectorId:
       connectorId &&
       /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(connectorId)
@@ -64,6 +70,7 @@ export function integrationUrl(
   if (filters.status !== "all") params.set("status", filters.status);
   if (filters.page !== 1) params.set("page", String(filters.page));
   if (filters.connectorId) params.set("connectorId", filters.connectorId);
+  if (filters.operation) params.set("operation", filters.operation);
   if (eventId && attemptPage > 1)
     params.set("attemptPage", String(attemptPage));
   const base =
@@ -106,6 +113,12 @@ export type OutboxEntry = {
   availableAt: string;
   completedAt: string | null;
   failedAt: string | null;
+  lastError: string | null;
+  generation: number;
+  deliveryUncertain: boolean;
+  recoveryEligibility: string;
+  canRecover: boolean;
+  recoveryHistory: { id: string; generation: number; createdAt: string }[];
 };
 
 export type IntegrationEventDetail = IntegrationEvent & {
@@ -122,6 +135,8 @@ export type IntegrationEventDetail = IntegrationEvent & {
     status: string;
     code: string | null;
     createdAt: string;
+    generation: number;
+    deliveryUncertain: boolean;
   }[];
   attemptHistoryTruncated: boolean;
 };

@@ -8,14 +8,18 @@ export type Paginated<Item> = {
   total: number;
 };
 
-export function usePortalQuery<Data>(path: string, expire: () => void) {
+export function usePortalQuery<Data>(
+  path: string,
+  expire: () => void,
+  organizationId?: string,
+) {
   const [revision, setRevision] = useState(0);
   const [result, setResult] = useState<{
     key: string;
     data?: Data;
     error?: string;
   }>();
-  const key = `${revision}:${path}`;
+  const key = `${revision}:${organizationId ?? ""}:${path}`;
 
   useEffect(() => {
     const controller = new AbortController();
@@ -24,6 +28,7 @@ export function usePortalQuery<Data>(path: string, expire: () => void) {
       try {
         const data = await requestJson<Data>(path, {
           signal: controller.signal,
+          organizationId,
         });
         if (!controller.signal.aborted) setResult({ key, data });
       } catch (error) {
@@ -35,7 +40,7 @@ export function usePortalQuery<Data>(path: string, expire: () => void) {
 
     void load();
     return () => controller.abort();
-  }, [expire, key, path]);
+  }, [expire, key, path, organizationId]);
 
   const current = result?.key === key ? result : undefined;
   return {

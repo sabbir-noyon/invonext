@@ -42,6 +42,7 @@ export class ApiError extends Error {
 
 type ApiOptions = {
   signal?: AbortSignal;
+  organizationId?: string;
   mutation?: {
     method: "POST" | "PATCH";
     body: object;
@@ -52,7 +53,7 @@ type ApiOptions = {
 
 async function request(
   path: string,
-  { signal, mutation }: ApiOptions,
+  { signal, mutation, organizationId }: ApiOptions,
 ): Promise<Response> {
   const timeout = mutation ? undefined : AbortSignal.timeout(10000);
   const response = await fetch(`/api/v1${path}`, {
@@ -63,6 +64,10 @@ async function request(
       signal && timeout
         ? AbortSignal.any([signal, timeout])
         : (signal ?? timeout),
+    ...(organizationId &&
+      !mutation && {
+        headers: { "X-InvoNext-Organization": organizationId },
+      }),
     ...(mutation && {
       method: mutation.method,
       headers: {

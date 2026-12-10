@@ -91,15 +91,20 @@ export default function StockPage() {
           <p>Warehouse quantities, availability and movement history.</p>
         </div>
         {["OWNER", "ADMIN", "INVENTORY_MANAGER"].includes(session.role) && (
-          <button
-            className="primary-action"
-            ref={adjustmentTrigger}
-            type="button"
-            aria-expanded={showAdjustment}
-            onClick={() => setShowAdjustment(!showAdjustment)}
-          >
-            {showAdjustment ? "Hide adjustment form" : "Adjust stock"}
-          </button>
+          <div className="portal-actions">
+            <Link href="/app/reconciliation?scope=inventory">
+              Reconcile inventory
+            </Link>
+            <button
+              className="primary-action"
+              ref={adjustmentTrigger}
+              type="button"
+              aria-expanded={showAdjustment}
+              onClick={() => setShowAdjustment(!showAdjustment)}
+            >
+              {showAdjustment ? "Hide adjustment form" : "Adjust stock"}
+            </button>
+          </div>
         )}
       </header>
       {notice && (
