@@ -51,17 +51,18 @@ model User {
 }
 
 model Membership {
-  organizationId   String            @map("organization_id") @db.Uuid
-  userId           String            @map("user_id") @db.Uuid
-  role             Role
-  createdAt        DateTime          @default(now()) @map("created_at") @db.Timestamptz(3)
-  organization     Organization      @relation(fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: Restrict)
-  user             User              @relation(fields: [userId], references: [id], onDelete: Restrict, onUpdate: Restrict)
-  sessions         Session[]
-  auditRecords     AuditRecord[]
-  goodsReceipts    GoodsReceipt[]
-  salesOrderEvents SalesOrderEvent[]
-  stockAdjustments StockAdjustment[]
+  organizationId        String                @map("organization_id") @db.Uuid
+  userId                String                @map("user_id") @db.Uuid
+  role                  Role
+  createdAt             DateTime              @default(now()) @map("created_at") @db.Timestamptz(3)
+  organization          Organization          @relation(fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  user                  User                  @relation(fields: [userId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  sessions              Session[]
+  auditRecords          AuditRecord[]
+  goodsReceipts         GoodsReceipt[]
+  salesOrderEvents      SalesOrderEvent[]
+  stockAdjustments      StockAdjustment[]
+  integrationRecoveries IntegrationRecovery[]
 
   @@id([organizationId, userId])
   @@index([userId])
@@ -285,6 +286,7 @@ model GoodsReceiptLine {
   @@unique([organizationId, receiptId, purchaseOrderLineId], map: "grl_receipt_line_key")
   @@unique([organizationId, id, warehouseId, skuId, quantity], map: "grl_movement_parent_key")
   @@index([organizationId, purchaseOrderId, purchaseOrderLineId, skuId], map: "grl_order_line_idx")
+  @@index([organizationId, warehouseId, skuId], map: "grl_inventory_idx")
   @@map("goods_receipt_lines")
 }
 
@@ -327,6 +329,7 @@ model StockMovement {
   @@index([organizationId, createdAt, id], map: "sm_history_idx")
   @@index([organizationId, warehouseId, createdAt, id], map: "sm_warehouse_history_idx")
   @@index([organizationId, skuId, createdAt, id], map: "sm_sku_history_idx")
+  @@index([organizationId, warehouseId, skuId], map: "sm_inventory_idx")
   @@map("stock_movements")
 }
 
@@ -352,6 +355,7 @@ model StockAdjustment {
   @@index([organizationId, warehouseId], map: "sa_warehouse_idx")
   @@index([organizationId, skuId], map: "sa_sku_idx")
   @@index([organizationId, actorUserId], map: "sa_actor_idx")
+  @@index([organizationId, warehouseId, skuId], map: "sa_inventory_idx")
   @@map("stock_adjustments")
 }
 
@@ -541,41 +545,69 @@ model ExternalOrderReference {
 }
 
 model OutboxEvent {
-  id             String               @id @default(uuid()) @db.Uuid
-  organizationId String               @map("organization_id") @db.Uuid
-  connectorId    String               @map("connector_id") @db.Uuid
-  inboundEventId String               @map("inbound_event_id") @db.Uuid
-  kind           OutboxKind
-  attempts       Int                  @default(0)
-  createdAt      DateTime             @default(now()) @map("created_at") @db.Timestamptz(3)
-  availableAt    DateTime             @default(now()) @map("available_at") @db.Timestamptz(3)
-  leaseUntil     DateTime?            @map("lease_until") @db.Timestamptz(3)
-  claimToken     String?              @map("claim_token") @db.Uuid
-  completedAt    DateTime?            @map("completed_at") @db.Timestamptz(3)
-  failedAt       DateTime?            @map("failed_at") @db.Timestamptz(3)
-  lastError      String?              @map("last_error") @db.VarChar(64)
-  inboundEvent   InboundEvent         @relation(fields: [organizationId, connectorId, inboundEventId], references: [organizationId, connectorId, id], onDelete: Restrict, onUpdate: Restrict)
-  attemptRecords IntegrationAttempt[]
+  id                String                @id @default(uuid()) @db.Uuid
+  organizationId    String                @map("organization_id") @db.Uuid
+  connectorId       String                @map("connector_id") @db.Uuid
+  inboundEventId    String                @map("inbound_event_id") @db.Uuid
+  kind              OutboxKind
+  attempts          Int                   @default(0)
+  generation        Int                   @default(0)
+  cycleStartAttempt Int                   @default(0) @map("cycle_start_attempt")
+  deliveryUncertain Boolean               @default(false) @map("delivery_uncertain")
+  createdAt         DateTime              @default(now()) @map("created_at") @db.Timestamptz(3)
+  availableAt       DateTime              @default(now()) @map("available_at") @db.Timestamptz(3)
+  leaseUntil        DateTime?             @map("lease_until") @db.Timestamptz(3)
+  claimToken        String?               @map("claim_token") @db.Uuid
+  completedAt       DateTime?             @map("completed_at") @db.Timestamptz(3)
+  failedAt          DateTime?             @map("failed_at") @db.Timestamptz(3)
+  lastError         String?               @map("last_error") @db.VarChar(64)
+  inboundEvent      InboundEvent          @relation(fields: [organizationId, connectorId, inboundEventId], references: [organizationId, connectorId, id], onDelete: Restrict, onUpdate: Restrict)
+  attemptRecords    IntegrationAttempt[]
+  recoveries        IntegrationRecovery[]
 
   @@unique([inboundEventId, kind])
   @@unique([organizationId, connectorId, id])
   @@index([availableAt, id])
+  @@index([organizationId, id], map: "outbox_org_id_idx")
   @@index([organizationId, connectorId, inboundEventId])
   @@map("outbox_events")
 }
 
 model IntegrationAttempt {
-  id             String      @id @default(uuid()) @db.Uuid
-  organizationId String      @map("organization_id") @db.Uuid
-  connectorId    String      @map("connector_id") @db.Uuid
-  outboxEventId  String      @map("outbox_event_id") @db.Uuid
-  number         Int
-  status         String      @db.VarChar(32)
-  code           String?     @db.VarChar(64)
-  createdAt      DateTime    @default(now()) @map("created_at") @db.Timestamptz(3)
-  outboxEvent    OutboxEvent @relation(fields: [organizationId, connectorId, outboxEventId], references: [organizationId, connectorId, id], onDelete: Restrict, onUpdate: Restrict)
+  id                String      @id @default(uuid()) @db.Uuid
+  organizationId    String      @map("organization_id") @db.Uuid
+  connectorId       String      @map("connector_id") @db.Uuid
+  outboxEventId     String      @map("outbox_event_id") @db.Uuid
+  number            Int
+  generation        Int         @default(0)
+  deliveryUncertain Boolean     @default(false) @map("delivery_uncertain")
+  status            String      @db.VarChar(32)
+  code              String?     @db.VarChar(64)
+  createdAt         DateTime    @default(now()) @map("created_at") @db.Timestamptz(3)
+  outboxEvent       OutboxEvent @relation(fields: [organizationId, connectorId, outboxEventId], references: [organizationId, connectorId, id], onDelete: Restrict, onUpdate: Restrict)
 
   @@unique([outboxEventId, number])
   @@index([organizationId, connectorId, outboxEventId])
   @@map("integration_attempts")
+}
+
+model IntegrationRecovery {
+  id               String      @id @default(uuid()) @db.Uuid
+  organizationId   String      @map("organization_id") @db.Uuid
+  connectorId      String      @map("connector_id") @db.Uuid
+  outboxEventId    String      @map("outbox_event_id") @db.Uuid
+  actorUserId      String      @map("actor_user_id") @db.Uuid
+  generation       Int
+  idempotencyKey   String      @map("idempotency_key") @db.VarChar(128)
+  reason           String      @db.VarChar(500)
+  previousError    String      @map("previous_error") @db.VarChar(64)
+  previousFailedAt DateTime    @map("previous_failed_at") @db.Timestamptz(3)
+  createdAt        DateTime    @default(now()) @map("created_at") @db.Timestamptz(3)
+  outboxEvent      OutboxEvent @relation(fields: [organizationId, connectorId, outboxEventId], references: [organizationId, connectorId, id], onDelete: Restrict, onUpdate: Restrict, map: "ir_outbox_fkey")
+  actor            Membership  @relation(fields: [organizationId, actorUserId], references: [organizationId, userId], onDelete: Restrict, onUpdate: Restrict, map: "ir_actor_fkey")
+
+  @@unique([organizationId, idempotencyKey], map: "ir_request_key")
+  @@unique([outboxEventId, generation], map: "ir_generation_key")
+  @@index([organizationId, actorUserId], map: "ir_actor_idx")
+  @@map("integration_recoveries")
 }
