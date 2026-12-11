@@ -13,6 +13,7 @@
     "verify:phase-four": "node --env-file-if-exists=../../.env --test dist/verification/phase-four.js",
     "verify:phase-five": "node --env-file-if-exists=../../.env --test dist/verification/phase-five.js",
     "verify:gate-a": "node --env-file-if-exists=../../.env --test dist/verification/gate-a.js",
+    "verify:gate-b": "node --env-file-if-exists=../../.env --test dist/verification/gate-b.js",
     "typecheck": "tsc --noEmit",
     "build": "tsc -p tsconfig.build.json",
     "start": "node --env-file-if-exists=../../.env dist/main.js",

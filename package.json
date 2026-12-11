@@ -26,6 +26,7 @@
     "verify:phase-four": "npm run verify:phase-four -w @invonext/api",
     "verify:phase-five": "npm run verify:phase-five -w @invonext/api",
     "verify:gate-a": "npm run verify:gate-a -w @invonext/api",
+    "verify:gate-b": "npm run verify:gate-b -w @invonext/api",
     "start:api": "npm run start -w @invonext/api",
     "start:web": "npm run start -w @invonext/web",
     "start:worker": "npm run worker -w @invonext/api",

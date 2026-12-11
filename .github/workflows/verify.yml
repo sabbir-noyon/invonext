@@ -81,6 +81,25 @@ jobs:
           trap 'kill "$api" 2>/dev/null || true; wait "$api" 2>/dev/null || true' EXIT
           curl --fail --silent --show-error --retry 20 --retry-connrefused --retry-delay 1 http://127.0.0.1:3321/api/v1/health/ready
           npm run verify:phase-five
+      - name: Verify the local HTTPS release boundary
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p .npm-cache
+          node infra/release/local-certificate.mjs .npm-cache/gate-b-tls
+          export GATE_B_TLS_CERTIFICATE="$PWD/.npm-cache/gate-b-tls/tls-cert.pem"
+          export APP_ORIGIN="https://127.0.0.1:3443"
+          INTEGRATION_KEY="$(node -e 'process.stdout.write(require("node:crypto").randomBytes(32).toString("base64url"))')"
+          export INTEGRATION_KEY
+          node --env-file=.env apps/api/dist/main.js &
+          api=$!
+          node node_modules/next/dist/bin/next start apps/web --hostname 127.0.0.1 --port 3320 &
+          web=$!
+          node infra/release/local-https.mjs "$GATE_B_TLS_CERTIFICATE" .npm-cache/gate-b-tls/tls-key.pem &
+          ingress=$!
+          trap 'kill "$ingress" "$web" "$api" 2>/dev/null || true; wait "$ingress" "$web" "$api" 2>/dev/null || true' EXIT
+          curl --fail --silent --show-error --retry 20 --retry-all-errors --retry-delay 1 --cacert "$GATE_B_TLS_CERTIFICATE" https://127.0.0.1:3443/api/v1/health/ready
+          npm run verify:gate-b
       - name: Stop isolated services
         if: always()
         run: |
