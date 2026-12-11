@@ -15,7 +15,7 @@ The running application is shown with fictional business records.
 ## Requirements
 
 - Node.js 24.22.3 and npm 11.19.1
-- Docker Engine and Docker Compose with Linux containers for local data services
+- Docker Desktop with Linux containers for the Windows launcher, or Docker Engine and Docker Compose for the portable verification workflow
 - PowerShell for the Windows commands below
 
 Use a PowerShell session with the pinned Node version on its PATH. If the version is already installed through NVM for Windows, the following selects it for this session.
@@ -58,7 +58,7 @@ Use `http://127.0.0.1:3320/sign-in`. The Credentials action identifies the ficti
 
 ### Explicit isolated service setup
 
-Create an ignored `.env` file for the local stack once. Keep the same values when reusing the local volumes.
+Use a separate checkout for the disposable verification project. Create a new ignored `.env` there with distinct local credentials and retain it for that project's volumes. The default Compose project `invonext-p02` is reserved for historical data. Keep it stopped and use the explicit disposable project name throughout this procedure.
 
 ```powershell
 if (-not (Test-Path -LiteralPath .env)) {
@@ -72,8 +72,8 @@ if (-not (Test-Path -LiteralPath .env)) {
 Start Docker Desktop, then start only the data services and apply the migration.
 
 ```powershell
-docker compose config --quiet
-docker compose up -d --wait --wait-timeout 90
+docker compose -p invonext-p02-gate-a config --quiet
+docker compose -p invonext-p02-gate-a up -d --wait --wait-timeout 90
 npm.cmd run db:migrate
 ```
 
@@ -97,7 +97,7 @@ npm.cmd run smoke:queue
 
 On a memory-constrained host, run the worker check immediately after migration and stop the worker before starting the API and web. For browser verification, run one browser session against the prebuilt API and web.
 
-PostgreSQL uses loopback port 55432 and Redis uses loopback port 56379. Stop native processes with Ctrl+C in their terminals. Run `docker compose stop` to stop the local data services while preserving volumes.
+PostgreSQL uses loopback port 55432 and Redis uses loopback port 56379. Stop native processes with Ctrl+C in their terminals. Run `docker compose -p invonext-p02-gate-a stop --timeout 45` from the disposable checkout to stop its data services while preserving volumes.
 
 ## Architecture
 
