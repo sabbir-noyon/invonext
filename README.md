@@ -45,6 +45,19 @@ The Prisma client is generated locally and stays outside version control. The we
 
 ## Run locally
 
+For everyday Windows use, the permanent fictional workspace uses its own PostgreSQL and Redis volumes. Build the application first using the commands above. Run these commands from the repository root.
+
+```powershell
+powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\infra\workspace-local.ps1 -Action Start -Workspace Sample
+powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\infra\workspace-local.ps1 -Action Status -Workspace Sample
+powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\infra\workspace-local.ps1 -Action Credentials -Workspace Sample
+powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\infra\workspace-local.ps1 -Action Stop -Workspace Sample
+```
+
+Use `http://127.0.0.1:3320/sign-in`. The Credentials action identifies the fictional Owner and its private local configuration file. Read only the indicated passphrase variable privately. The launcher retains workspace records through restarts. Use the optional `-WithIntegration` Start switch when the local worker and simulator are needed. Stop other InvoNext workspaces first because the approved loopback ports are shared.
+
+### Explicit isolated service setup
+
 Create an ignored `.env` file for the local stack once. Keep the same values when reusing the local volumes.
 
 ```powershell
@@ -89,6 +102,11 @@ PostgreSQL uses loopback port 55432 and Redis uses loopback port 56379. Stop nat
 ## Architecture
 
 The Next.js portal forwards API requests to the NestJS application. The API and worker own business logic and data access. PostgreSQL stores durable state and Redis carries background work. See [architecture decisions](docs/architecture/0001-foundation.md).
+
+- [Professional V1 architecture and ERD](docs/architecture/0008-professional-v1.md)
+- [API, sessions and signed webhooks](docs/operations/api.md)
+- [HTTPS topology](infra/release/README.md), [security model](docs/operations/security.md) and [backup and restore](docs/operations/backup-restore.md)
+- [Release verification map](docs/operations/verification.md) and [technical case study](docs/operations/case-study.md)
 
 ## Local accounts and workspace
 
