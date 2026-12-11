@@ -107,7 +107,7 @@ export function ReferencePicker({
           }
           required={required}
         >
-          <option value="">{required ? `Choose a ${label}` : "Any"}</option>
+          <option value="">{required ? `Select ${label}` : "Any"}</option>
           {options.map((option) => (
             <option key={option.id} value={option.id}>
               {referenceName(option)}
