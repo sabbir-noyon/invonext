@@ -105,6 +105,7 @@ The Next.js portal forwards API requests to the NestJS application. The API and 
 
 - [Professional V1 architecture and ERD](docs/architecture/0008-professional-v1.md)
 - [API, sessions and signed webhooks](docs/operations/api.md)
+- [Health endpoints and frontend hosting configuration example](docs/operations/health.md)
 - [HTTPS topology](infra/release/README.md), [security model](docs/operations/security.md) and [backup and restore](docs/operations/backup-restore.md)
 - [Release verification map](docs/operations/verification.md) and [technical case study](docs/operations/case-study.md)
 

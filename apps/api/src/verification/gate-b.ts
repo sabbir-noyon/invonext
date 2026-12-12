@@ -312,6 +312,8 @@ test(
       assert.match(response.headers["cache-control"] ?? "", /\bno-store\b/);
       return response;
     };
+    const frontend = await call("/healthz", 200);
+    assert.deepEqual(JSON.parse(frontend.body), { status: "live" });
     const ready = await call("/api/v1/health/ready", 200);
     assert.deepEqual(JSON.parse(ready.body), {
       status: "ready",
