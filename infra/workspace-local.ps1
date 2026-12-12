@@ -327,7 +327,8 @@ function Run-Node([string[]]$Arguments) {
 }
 
 function Start-Role([string]$Role) {
-    if (Get-RoleProcess $Role) { return }
+    $owner = Get-RoleProcess $Role
+    if ($owner) { return Get-Process -Id $owner.ProcessId }
     $id = [Guid]::NewGuid().ToString('N')
     Save-Text (Join-Path $runtime "$Role.run") $id
     $spawn = @{
@@ -340,7 +341,7 @@ function Start-Role([string]$Role) {
     }
     Assert-PlainPath $spawn.RedirectStandardOutput
     Assert-PlainPath $spawn.RedirectStandardError
-    Start-Process @spawn
+    return Start-Process @spawn -PassThru
 }
 
 function Stop-Role([string]$Role) {
@@ -356,25 +357,49 @@ function Stop-Role([string]$Role) {
     Remove-Item -LiteralPath $signal
 }
 
-function Test-Http([string]$Url) {
-    try { return (Invoke-WebRequest -Uri $Url -UseBasicParsing -TimeoutSec 2).StatusCode -eq 200 }
-    catch { return $false }
+function Get-HttpStatus([string]$Url) {
+    try { return [int](Invoke-WebRequest -Uri $Url -UseBasicParsing -TimeoutSec 2).StatusCode }
+    catch [Net.WebException] {
+        if ($_.Exception.Response -is [Net.HttpWebResponse]) {
+            return [int]$_.Exception.Response.StatusCode
+        }
+        return 0
+    }
 }
 
-function Test-Listener([string]$Role) {
-    $owner = Get-RoleProcess $Role
-    if (!$owner) { return $false }
+function Test-Listener([string]$Role, [int]$ProcessId) {
     $found = @((Get-ListenerTable)[$ports[$Role]] | Where-Object { $_ })
-    return $found.Count -eq 1 -and $found[0].Address -eq '127.0.0.1' -and $found[0].ProcessId -eq $owner.ProcessId
+    return $found.Count -eq 1 -and $found[0].Address -eq '127.0.0.1' -and $found[0].ProcessId -eq $ProcessId
 }
 
-function Wait-Role([string]$Role, [string]$Endpoint) {
-    $deadline = [DateTime]::UtcNow.AddSeconds(35)
+function Wait-Role([string]$Role, [Diagnostics.Process]$Process, [string]$Endpoint) {
+    # On a cold Windows start, the process can take longer to bind than the HTTP dependency checks need.
+    $boot = [Diagnostics.Stopwatch]::StartNew()
+    $readiness = $null
+    $status = 0
+    $recovery = "Inspect the $Role logs in $runtime and run Status after Start exits."
+    Write-Host "Waiting for the $Role loopback listener."
     do {
-        if ((Test-Listener $Role) -and (!$Endpoint -or (Test-Http $Endpoint))) { return }
+        if ($Process.HasExited) { throw "$Role exited during startup (exit code $($Process.ExitCode)). $recovery" }
+        if (Test-Listener $Role $Process.Id) {
+            if (!$Endpoint) { return }
+            if (!$readiness) {
+                Write-Host "$Role is listening. Waiting for HTTP readiness."
+                $readiness = [Diagnostics.Stopwatch]::StartNew()
+            }
+            $status = Get-HttpStatus $Endpoint
+            if ($status -eq 200) { return }
+        }
+        else { $status = 0 }
+        if (!$readiness -and $boot.Elapsed.TotalSeconds -ge 90) {
+            throw "$Role did not open its owned loopback listener within 90 seconds. $recovery"
+        }
+        if ($readiness -and $readiness.Elapsed.TotalSeconds -ge 35) {
+            $result = if ($status) { "last HTTP status $status" } else { 'no HTTP response' }
+            throw "$Role did not become HTTP ready within 35 seconds of listening ($result). $recovery"
+        }
         Start-Sleep -Milliseconds 400
-    } while ([DateTime]::UtcNow -lt $deadline)
-    throw "$Role did not become ready. Inspect $runtime and run Status before resuming."
+    } while ($true)
 }
 
 function Show-Status {
@@ -393,11 +418,14 @@ function Show-Status {
         $owner = Get-RoleProcess $role
         if (!$owner) { Write-Host "$role stopped"; continue }
         $state = if ($role -eq 'worker') { 'process owned; see the startup queue check and worker log' }
-        elseif (!(Test-Listener $role)) { 'starting or missing its loopback listener' }
+        elseif (!(Test-Listener $role $owner.ProcessId)) { 'starting or missing its loopback listener' }
         elseif ($role -eq 'simulator') { 'loopback listener ready' }
         else {
             $endpoint = if ($role -eq 'api') { 'http://127.0.0.1:3321/api/v1/health/ready' } else { "$url/api/v1/health/ready" }
-            if (Test-Http $endpoint) { 'HTTP ready' } else { 'HTTP readiness failed' }
+            $status = Get-HttpStatus $endpoint
+            if ($status -eq 200) { 'HTTP ready' }
+            elseif ($status) { "HTTP readiness failed ($status)" }
+            else { 'no HTTP readiness response' }
         }
         Write-Host "$role PID $($owner.ProcessId), $state."
     }
@@ -420,7 +448,13 @@ Assert-ProtectedPath $runtime
 
 $lockPath = Join-Path $runtime 'workspace.lock'
 Assert-PlainPath $lockPath
-$lock = [IO.File]::Open($lockPath, 'OpenOrCreate', 'ReadWrite', 'None')
+try { $lock = [IO.File]::Open($lockPath, 'OpenOrCreate', 'ReadWrite', 'None') }
+catch [IO.IOException] {
+    $code = $_.Exception.GetBaseException().HResult -band 0xffff
+    if ($code -notin @(32, 33)) { throw }
+    [Console]::Error.WriteLine("The $Workspace workspace is busy. Wait for the other workspace command to finish, then retry $Action.")
+    exit 1
+}
 try {
     if ($Action -eq 'Credentials') {
         if (!(Test-Path -LiteralPath $envFile -PathType Leaf)) { throw 'Start the sample workspace first.' }
@@ -517,14 +551,14 @@ try {
         finally { Pop-Location }
         Run-Node @("--env-file=$envFile", (Join-Path $root 'apps\api\dist\sample-workspace.js'))
     }
-    Start-Role 'api'
-    Wait-Role 'api' 'http://127.0.0.1:3321/api/v1/health/ready'
-    Start-Role 'web'
-    Wait-Role 'web' "$url/api/v1/health/ready"
+    $api = Start-Role 'api'
+    Wait-Role 'api' $api 'http://127.0.0.1:3321/api/v1/health/ready'
+    $web = Start-Role 'web'
+    Wait-Role 'web' $web "$url/api/v1/health/ready"
     if ($WithIntegration) {
-        Start-Role 'simulator'
-        Wait-Role 'simulator' ''
-        Start-Role 'worker'
+        $simulator = Start-Role 'simulator'
+        Wait-Role 'simulator' $simulator ''
+        $null = Start-Role 'worker'
         Run-Node @("--env-file=$envFile", (Join-Path $root 'apps\api\dist\smoke-queue.js'))
     }
     Show-Status

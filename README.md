@@ -56,6 +56,8 @@ powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\infra\workspace-
 
 Use `http://127.0.0.1:3320/sign-in`. The Credentials action identifies the fictional Owner and its private local configuration file. Read only the indicated passphrase variable privately. The launcher retains workspace records through restarts. Use the optional `-WithIntegration` Start switch when the local worker and simulator are needed. Stop other InvoNext workspaces first because the approved loopback ports are shared.
 
+Run one workspace command at a time. Wait for Start to finish and report HTTP readiness before running Status or Credentials. If Start fails, wait for it to exit, then run Status to see which services started. After addressing the reported issue, retry Start to reuse healthy services or run Stop to shut down the partial workspace and retain its data.
+
 ### Explicit isolated service setup
 
 Use a separate checkout for the disposable verification project. Create a new ignored `.env` there with distinct local credentials and retain it for that project's volumes. The default Compose project `invonext-p02` is reserved for historical data. Keep it stopped and use the explicit disposable project name throughout this procedure.
