@@ -6,7 +6,7 @@ import {
   useEffect,
   useRef,
   useState,
-  type KeyboardEvent,
+  type KeyboardEvent as ReactKeyboardEvent,
   type ReactNode,
 } from "react";
 import { roleLabels, type Session } from "../portal-api";
@@ -41,6 +41,7 @@ export function PortalShell({
   const path = usePathname();
   const [navigationOpen, setNavigationOpen] = useState(false);
   const [catalogOpen, setCatalogOpen] = useState(false);
+  const [accountOpen, setAccountOpen] = useState(false);
   const navigationTrigger = useRef<HTMLButtonElement>(null);
   const catalogTrigger = useRef<HTMLButtonElement>(null);
   const content = useRef<HTMLElement>(null);
@@ -50,6 +51,44 @@ export function PortalShell({
   const integrations = ["OWNER", "ADMIN", "INVENTORY_MANAGER"].includes(
     session.role,
   );
+
+  useEffect(() => {
+    const disclosure = account.current;
+    if (!accountOpen || !disclosure) return;
+
+    const dismissFromOutside = (event: PointerEvent) => {
+      if (!event.composedPath().includes(disclosure)) disclosure.open = false;
+    };
+
+    const dismissOnEscape = (event: KeyboardEvent) => {
+      if (
+        !disclosure.open ||
+        event.key !== "Escape" ||
+        event.defaultPrevented ||
+        event.isComposing ||
+        event.repeat
+      )
+        return;
+
+      // Let the native picker handle Escape while its options are open.
+      if (
+        event.target instanceof HTMLSelectElement &&
+        (!CSS.supports("selector(:open)") || event.target.matches(":open"))
+      )
+        return;
+
+      event.preventDefault();
+      disclosure.open = false;
+      accountTrigger.current?.focus();
+    };
+
+    document.addEventListener("pointerdown", dismissFromOutside, true);
+    document.addEventListener("keydown", dismissOnEscape);
+    return () => {
+      document.removeEventListener("pointerdown", dismissFromOutside, true);
+      document.removeEventListener("keydown", dismissOnEscape);
+    };
+  }, [accountOpen]);
 
   useEffect(() => {
     if (currentOrganization.current === session.organization.id) return;
@@ -67,7 +106,7 @@ export function PortalShell({
     content.current?.focus({ preventScroll: true });
   }
 
-  function closeOnEscape(event: KeyboardEvent<HTMLDivElement>) {
+  function closeOnEscape(event: ReactKeyboardEvent<HTMLDivElement>) {
     if (event.key !== "Escape") return;
     if (catalogOpen) {
       event.preventDefault();
@@ -117,12 +156,7 @@ export function PortalShell({
           <details
             className="portal-account-menu"
             ref={account}
-            onKeyDown={(event) => {
-              if (event.key !== "Escape" || !account.current?.open) return;
-              event.preventDefault();
-              account.current.open = false;
-              accountTrigger.current?.focus();
-            }}
+            onToggle={(event) => setAccountOpen(event.currentTarget.open)}
             onBlur={(event) => {
               if (
                 event.relatedTarget &&
