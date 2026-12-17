@@ -18,7 +18,8 @@ $supervisor = Join-Path $PSScriptRoot 'workspace-process.mjs'
 $composeFile = Join-Path $root 'compose.yaml'
 $project = 'invonext-p02-sample'
 $url = 'http://127.0.0.1:3320'
-$ownerEmail = 'owner@harbor-supply.example.invalid'
+$ownerEmail = 'daniel.mitchell@whitford-packaging.example.invalid'
+$legacyOwnerEmail = 'owner@harbor-supply.example.invalid'
 $localSid = [Security.Principal.WindowsIdentity]::GetCurrent().User
 $ports = @{ web = 3320; api = 3321; simulator = 3322; postgres = 55432; redis = 56379 }
 $roles = @('api', 'web', 'simulator', 'worker')
@@ -119,6 +120,9 @@ function Read-SampleEnvironment {
         }
     }
     $expected = Get-SampleEnvironment $values.POSTGRES_PASSWORD $values.REDIS_PASSWORD $values.INTEGRATION_KEY $values.PARTNER_CONNECTOR_SECRET $values.SAMPLE_OWNER_PASSWORD
+    if ($values.SAMPLE_OWNER_EMAIL -ceq $legacyOwnerEmail) {
+        $expected.SAMPLE_OWNER_EMAIL = $legacyOwnerEmail
+    }
     if ($values.Count -ne $expected.Count) { throw 'Unexpected sample configuration fields.' }
     foreach ($name in $expected.Keys) {
         if ($values[$name] -cne $expected[$name]) { throw "The sample configuration has an unexpected $name." }
@@ -458,8 +462,8 @@ catch [IO.IOException] {
 try {
     if ($Action -eq 'Credentials') {
         if (!(Test-Path -LiteralPath $envFile -PathType Leaf)) { throw 'Start the sample workspace first.' }
-        $null = Read-SampleEnvironment
-        Write-Host "Sign in as $ownerEmail. Open $envFile privately and read SAMPLE_OWNER_PASSWORD."
+        $values = Read-SampleEnvironment
+        Write-Host "Sign in as $($values.SAMPLE_OWNER_EMAIL). Open $envFile privately and read SAMPLE_OWNER_PASSWORD."
         return
     }
 
@@ -474,6 +478,9 @@ try {
 
     if (Test-Path -LiteralPath $envFile -PathType Leaf) {
         $values = Read-SampleEnvironment
+        if ($Action -eq 'Start' -and $values.SAMPLE_OWNER_EMAIL -ceq $legacyOwnerEmail) {
+            throw 'The existing sample workspace requires its protected identity update before Start. Retain its configuration and volumes.'
+        }
         if ($Action -ne 'Start') {
             foreach ($key in @('POSTGRES_USER', 'POSTGRES_PASSWORD', 'REDIS_PASSWORD')) { Set-LocalEnv $key $values[$key] }
         }

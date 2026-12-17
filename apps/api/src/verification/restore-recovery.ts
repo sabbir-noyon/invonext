@@ -83,7 +83,7 @@ test(
       const connector = await db.integrationConnector.findFirstOrThrow({
         where: {
           organizationId: organization.id,
-          name: "Harbor Order Partner",
+          id: "90dd1364-cc93-44e7-88b9-87cd464f4ecf",
           active: true,
         },
       });

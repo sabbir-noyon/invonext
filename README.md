@@ -54,7 +54,7 @@ powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\infra\workspace-
 powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\infra\workspace-local.ps1 -Action Stop -Workspace Sample
 ```
 
-Use `http://127.0.0.1:3320/sign-in`. The Credentials action identifies the fictional Owner and its private local configuration file. Read only the indicated passphrase variable privately. The launcher retains workspace records through restarts. Use the optional `-WithIntegration` Start switch when the local worker and simulator are needed. Stop other InvoNext workspaces first because the approved loopback ports are shared.
+Use `http://127.0.0.1:3320/sign-in`. The fictional sample business is Whitford Packaging & Distribution, displayed in the workspace as Whitford Packaging. The Credentials action identifies the sample Owner and the private local configuration file. Read only the indicated passphrase variable privately. The launcher retains workspace records through restarts. Use the optional `-WithIntegration` Start switch when the local worker and simulator are needed. Stop other InvoNext workspaces first because the approved loopback ports are shared.
 
 Run one workspace command at a time. Wait for Start to finish and report HTTP readiness before running Status or Credentials. If Start fails, wait for it to exit, then run Status to see which services started. After addressing the reported issue, retry Start to reuse healthy services or run Stop to shut down the partial workspace and retain its data.
 
