@@ -6,8 +6,9 @@ InvoNext is a multi-organization operations platform for purchasing, warehouse i
 
 The running application is shown with fictional business records.
 
-The [standalone project showcase](showcase/README.md) presents the workflows and architecture
-without starting the application.
+The [public InvoNext project showcase](https://invonext-showcase.onrender.com/) presents the workflows
+and architecture through application screenshots. See [local showcase setup](showcase/README.md) to
+preview or update it.
 
 ![Operations overview with warehouse stock, open work and daily movements](docs/screenshots/overview-light.png)
 
