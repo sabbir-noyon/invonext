@@ -1,0 +1,351 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta
+      name="description"
+      content="Explore InvoNext, a multi-organization platform for warehouse inventory, purchasing, sales and partner orders."
+    />
+    <meta name="theme-color" content="#103633" />
+    <title>InvoNext · Operations platform showcase</title>
+    <link rel="icon" href="mark.png" type="image/png" />
+    <link rel="stylesheet" href="styles.css" />
+    <script src="gallery.js" defer></script>
+  </head>
+  <body>
+    <a class="skip-link" href="#main">Skip to content</a>
+    <header class="site-header" id="top">
+      <div class="container header-inner">
+        <a class="brand" href="#top"
+          ><span class="brand-tile" aria-hidden="true"><span></span></span
+          >InvoNext</a
+        >
+        <nav aria-label="Sections">
+          <a href="#workflows">Workflows</a>
+          <a href="#interface">Interface</a>
+          <a href="#architecture">Architecture</a>
+        </nav>
+        <a class="header-link" href="https://github.com/sabbir-noyon/invonext"
+          >Source code <span aria-hidden="true">↗</span></a
+        >
+      </div>
+    </header>
+    <main id="main">
+      <section class="hero">
+        <div class="container hero-grid">
+          <div class="hero-copy">
+            <p class="eyebrow">InvoNext / Project showcase</p>
+            <h1>Inventory and orders across warehouses.</h1>
+            <p class="intro">
+              InvoNext brings purchasing, warehouse stock, sales fulfillment and
+              partner orders into one operations workspace, with separate data
+              and permissions for each organization.
+            </p>
+            <div class="hero-actions">
+              <a class="button primary" href="#workflows"
+                >Explore workflows <span aria-hidden="true">↓</span></a
+              >
+              <a class="text-link" href="#architecture">See the architecture</a>
+            </div>
+            <p class="disclosure">
+              Screenshots from the running application with fictional Whitford
+              Packaging data. This showcase is read-only and has no sign-in.
+            </p>
+          </div>
+          <figure class="hero-preview">
+            <a
+              class="capture capture-overview"
+              href="images/overview-light.png"
+              data-capture
+            >
+              <img
+                src="images/overview-light.png"
+                alt="Overview dashboard showing warehouse stock, daily movements and open work"
+                width="1440"
+                height="1704"
+                fetchpriority="high"
+              />
+              <span class="enlarge" aria-hidden="true">↗</span>
+            </a>
+            <figcaption>
+              <strong>Operations overview</strong
+              ><span>Light appearance · Desktop</span>
+            </figcaption>
+          </figure>
+        </div>
+      </section>
+      <section
+        class="workflows section container"
+        id="workflows"
+        aria-labelledby="workflows-heading"
+      >
+        <div class="section-heading">
+          <p class="eyebrow">Operations</p>
+          <h2 id="workflows-heading">From purchase to dispatch</h2>
+          <p>
+            Follow each order through its warehouse movements and related
+            records.
+          </p>
+        </div>
+        <div class="workflow-grid">
+          <article class="workflow">
+            <div class="card-copy">
+              <h3>Purchasing and receiving</h3>
+              <p>
+                Draft and submit supplier purchase orders. Receive shipments in
+                one or more receipts while tracking what is still due.
+              </p>
+            </div>
+            <a class="capture" href="images/purchase-detail.png" data-capture>
+              <img
+                src="images/purchase-detail.png"
+                alt="Partially received purchase order with ordered, received and outstanding quantities"
+                width="1440"
+                height="1147"
+                loading="lazy"
+                decoding="async"
+              />
+              <span class="enlarge" aria-hidden="true">↗</span>
+            </a>
+          </article>
+          <article class="workflow">
+            <div class="card-copy">
+              <h3>Inventory and warehouses</h3>
+              <p>
+                Manage products, SKUs, suppliers and warehouses. Compare
+                on-hand, reserved and available units, and trace changes through
+                the stock ledger.
+              </p>
+            </div>
+            <a class="capture" href="images/stock.png" data-capture>
+              <img
+                src="images/stock.png"
+                alt="Warehouse stock table with on-hand, reserved and available balances"
+                width="1440"
+                height="900"
+                loading="lazy"
+                decoding="async"
+              />
+              <span class="enlarge" aria-hidden="true">↗</span>
+            </a>
+          </article>
+          <article class="workflow">
+            <div class="card-copy">
+              <h3>Sales and fulfillment</h3>
+              <p>
+                Reserve all lines of a sales order at one warehouse, dispatch a
+                reserved order, or cancel it to release its allocation.
+              </p>
+            </div>
+            <a class="capture" href="images/sales.png" data-capture>
+              <img
+                src="images/sales.png"
+                alt="Sales orders with warehouse, source and fulfillment status"
+                width="1440"
+                height="900"
+                loading="lazy"
+                decoding="async"
+              />
+              <span class="enlarge" aria-hidden="true">↗</span>
+            </a>
+          </article>
+          <article class="workflow">
+            <div class="card-copy">
+              <h3>Partner integrations and recovery</h3>
+              <p>
+                Trace signed webhook receipts, order processing and partner
+                acknowledgements separately. Investigate failed deliveries and
+                recover eligible technical failures.
+              </p>
+            </div>
+            <a class="capture" href="images/integration.png" data-capture>
+              <img
+                src="images/integration.png"
+                alt="Partner event with an accepted webhook, a rejected order and a failed acknowledgement"
+                width="1440"
+                height="1561"
+                loading="lazy"
+                decoding="async"
+              />
+              <span class="enlarge" aria-hidden="true">↗</span>
+            </a>
+          </article>
+        </div>
+        <div class="capabilities">
+          <article>
+            <h3>Operational reporting</h3>
+            <p>
+              Filter by warehouse to review stock position, physical movements,
+              purchasing activity, sales status and exceptions.
+            </p>
+          </article>
+          <article>
+            <h3>Access, administration and audit</h3>
+            <p>
+              Manage organization memberships and role permissions. Authorized
+              administrators can review tenant-scoped audit history with
+              sensitive fields redacted.
+            </p>
+          </article>
+        </div>
+      </section>
+      <section
+        class="interface section"
+        id="interface"
+        aria-labelledby="interface-heading"
+      >
+        <div class="container">
+          <div class="section-heading">
+            <p class="eyebrow">Interface</p>
+            <h2 id="interface-heading">
+              The same workspace on desktop and mobile
+            </h2>
+            <p>
+              The application offers light, dark and system appearances, with
+              navigation and record layouts that adapt to smaller screens.
+            </p>
+          </div>
+          <div class="interface-gallery">
+            <figure>
+              <a
+                class="capture capture-dark"
+                href="images/overview-dark.png"
+                data-capture
+              >
+                <img
+                  src="images/overview-dark.png"
+                  alt="Operations overview with charts and warehouse stock in dark appearance"
+                  width="1440"
+                  height="1704"
+                  loading="lazy"
+                  decoding="async"
+                />
+                <span class="enlarge" aria-hidden="true">↗</span>
+              </a>
+              <figcaption>
+                <strong>Dark appearance</strong><span>Desktop</span>
+              </figcaption>
+            </figure>
+            <figure>
+              <a
+                class="capture capture-mobile"
+                href="images/mobile-overview.png"
+                data-capture
+              >
+                <img
+                  src="images/mobile-overview.png"
+                  alt="Mobile overview with compact navigation, charts and stock summaries"
+                  width="425"
+                  height="2427"
+                  loading="lazy"
+                  decoding="async"
+                />
+                <span class="enlarge" aria-hidden="true">↗</span>
+              </a>
+              <figcaption>
+                <strong>Mobile layout</strong><span>Light appearance</span>
+              </figcaption>
+            </figure>
+          </div>
+        </div>
+      </section>
+      <section
+        class="section container architecture"
+        id="architecture"
+        aria-labelledby="architecture-heading"
+      >
+        <div class="section-heading">
+          <p class="eyebrow">Engineering</p>
+          <h2 id="architecture-heading">How the application is built</h2>
+          <p>
+            The TypeScript portal and API share one browser origin. The API and
+            worker own business logic and data access.
+          </p>
+        </div>
+        <dl class="stack">
+          <div>
+            <dt>Portal</dt>
+            <dd>Next.js and React</dd>
+          </div>
+          <div>
+            <dt>API</dt>
+            <dd>NestJS and OpenAPI</dd>
+          </div>
+          <div>
+            <dt>Database</dt>
+            <dd>PostgreSQL and Prisma</dd>
+          </div>
+          <div>
+            <dt>Background processing</dt>
+            <dd>Redis and BullMQ</dd>
+          </div>
+        </dl>
+        <div class="verification">
+          <h3>Verified engineering outcomes</h3>
+          <ul>
+            <li>
+              Concurrent reservations competed for the same stock without
+              overselling.
+            </li>
+            <li>
+              Repeated signed partner deliveries produced one sales order.
+            </li>
+            <li>
+              A separate PostgreSQL restore matched source table fingerprints
+              and migration history.
+            </li>
+            <li>
+              Session expiry, role restrictions and cross-organization access
+              were verified against the running API.
+            </li>
+          </ul>
+          <a
+            class="text-link"
+            href="https://github.com/sabbir-noyon/invonext/blob/main/docs/operations/verification.md"
+            >Read the release verification map
+            <span aria-hidden="true">↗</span></a
+          >
+        </div>
+      </section>
+    </main>
+    <footer class="site-footer">
+      <div class="container footer-inner">
+        <div>
+          <a class="brand" href="#top"
+            ><span class="brand-tile" aria-hidden="true"><span></span></span
+            >InvoNext</a
+          >
+          <p>Project showcase · Fictional workspace records</p>
+        </div>
+        <nav aria-label="Source repositories">
+          <a href="https://github.com/sabbir-noyon/invonext"
+            >GitHub <span aria-hidden="true">↗</span></a
+          >
+          <a href="https://gitlab.com/sabbir_noyon/invonext"
+            >GitLab <span aria-hidden="true">↗</span></a
+          >
+        </nav>
+      </div>
+    </footer>
+    <dialog id="capture-dialog" aria-labelledby="capture-title">
+      <div class="dialog-bar">
+        <p id="capture-title">Application screenshot</p>
+        <a id="capture-original" href="images/overview-light.png"
+          >Open original</a
+        >
+        <form method="dialog">
+          <button type="submit" autofocus>Close</button>
+        </form>
+      </div>
+      <div
+        class="dialog-image"
+        role="region"
+        aria-label="Enlarged screenshot"
+        tabindex="0"
+      >
+        <img id="capture-image" alt="" />
+      </div>
+    </dialog>
+  </body>
+</html>
